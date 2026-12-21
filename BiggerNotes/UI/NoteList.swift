@@ -57,8 +57,7 @@ struct NoteList: View {
                 .listStyle(SidebarListStyle())
                 .navigationBarTitle("Notes")
                 .navigationDestination(for: Note.self) { note in
-                    NoteDetail(note: note)
-                        // Use a new editor for each note, even if one note directly replaces another
+                    NoteDetail(note: note, noteStore: noteStore)
                         .id(note.objectID)
                 }
                 .toolbar {

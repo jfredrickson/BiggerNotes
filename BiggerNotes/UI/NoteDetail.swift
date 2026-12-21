@@ -10,29 +10,24 @@ import SwiftUI
 struct NoteDetail: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var router: Router
-    @EnvironmentObject var noteStore: NoteStore
     @EnvironmentObject var textSettings: TextSettings
-    @ObservedObject var note: Note
+    @StateObject private var editor: NoteEditorModel
     @FocusState var isEditing: Bool
     @State private var clearTrigger = UUID()
 
+    // Give this view a different identity for each note, since the editor is only created once per identity
+    init(note: Note, noteStore: NoteStore) {
+        _editor = StateObject(wrappedValue: NoteEditorModel(note: note, noteStore: noteStore))
+    }
+
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            TextView(text: $note.content, clearTrigger: $clearTrigger)
+            TextView(text: $editor.text, clearTrigger: $clearTrigger)
                 .font(textSettings.uiFont)
                 .textColor(textSettings.uiTextColor)
                 .backgroundColor(.clear)
                 .background(Color(textSettings.uiBackgroundColor).ignoresSafeArea(.all))
-                .onDisappear { noteStore.save() }
-                .task(id: note.content) {
-                    // Save when typing pauses. Each change restarts this task, cancelling the previous one.
-                    do {
-                        try await Task.sleep(for: .seconds(1))
-                        noteStore.save()
-                    } catch {
-                        // Cancelled by further typing or by closing the note, which saves on its own
-                    }
-                }
+                .onDisappear { editor.close() }
                 .focused($isEditing)
             if (isEditing) {
                 FloatingButton {
@@ -53,10 +48,10 @@ struct NoteDetail: View {
                 }
                 // Favorite
                 Button {
-                    noteStore.toggleFavorite(note)
+                    editor.toggleFavorite()
                 } label: {
-                    Label("Toggle Favorite",systemImage: note.favorite ? "star.fill" : "star")
-                        .foregroundColor(note.favorite ? .yellow : .accentColor)
+                    Label("Toggle Favorite",systemImage: editor.isFavorite ? "star.fill" : "star")
+                        .foregroundColor(editor.isFavorite ? .yellow : .accentColor)
                 }
                 Menu {
                     // Erase
@@ -67,7 +62,7 @@ struct NoteDetail: View {
                     }
                     // Delete
                     Button(role: .destructive) {
-                        noteStore.trash(note)
+                        editor.trash()
                         dismiss()
                     } label: {
                         Label("Delete note", systemImage: "trash")
@@ -92,9 +87,9 @@ struct NoteDetail: View {
 
 struct NoteDetailView_Previews: PreviewProvider {
     static var previews: some View {
+        let noteStore = NoteStore(withPersistenceController: .preview)
         return NavigationView {
-            NoteDetail(note: NoteStore(withPersistenceController: .preview).new())
-                .environmentObject(NoteStore(withPersistenceController: .preview))
+            NoteDetail(note: noteStore.new(), noteStore: noteStore)
                 .environmentObject(TextSettings())
                 .environmentObject(Router())
         }

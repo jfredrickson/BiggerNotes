@@ -15,7 +15,7 @@ import Testing
 struct NoteEditingTests {
 
     private final class TextModel: ObservableObject {
-        @Published var texts: [String?] = ["first", "second"]
+        @Published var texts: [String] = ["first", "second"]
         @Published var current = 0
     }
 
@@ -92,7 +92,7 @@ struct NoteEditingTests {
         router.displayNote(noteStore.new())
         try await textView(in: window, showing: "").insertText("typed")
 
-        #expect(try await waitUntil { try savedContents(persistence) == ["typed"] })
+        #expect(try await waitUntil { try persistence.savedContents() == ["typed"] })
         #expect(router.path.count == 1)
     }
 
@@ -105,10 +105,10 @@ struct NoteEditingTests {
 
         router.displayNote(noteStore.new())
         _ = try await textView(in: window, showing: "")
-        #expect(try savedContents(persistence) == [""])
+        #expect(try persistence.savedContents() == [""])
         router.displayNoteList()
 
-        #expect(try await waitUntil { try savedContents(persistence).isEmpty })
+        #expect(try await waitUntil { try persistence.savedContents().isEmpty })
     }
 
     // MARK: - Helpers
@@ -122,22 +122,6 @@ struct NoteEditingTests {
                 .environmentObject(TextSettings())
                 .environmentObject(router)
         )
-    }
-
-    // The contents that have actually been saved, ignoring unsaved changes
-    private func savedContents(_ persistence: PersistenceController) throws -> [String] {
-        let context = persistence.container.newBackgroundContext()
-        return try context.performAndWait {
-            try context.fetch(NSFetchRequest<Note>(entityName: "Note")).map { $0.content ?? "" }
-        }
-    }
-
-    private func waitUntil(_ condition: () throws -> Bool) async throws -> Bool {
-        for _ in 0..<100 {
-            if try condition() { return true }
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        return false
     }
 
     private func show(_ view: some View) throws -> UIWindow {

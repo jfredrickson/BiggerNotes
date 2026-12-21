@@ -43,6 +43,7 @@
 		E0A000012F00000100000002 /* NoteExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0A000012F00000100000001 /* NoteExporter.swift */; };
 		E0A000012F00000100000004 /* ExportArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0A000012F00000100000003 /* ExportArchive.swift */; };
 		E0A000012F00000100000006 /* ExportNotesButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0A000012F00000100000005 /* ExportNotesButton.swift */; };
+		E0A000012F00000100000008 /* NoteEditorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0A000012F00000100000007 /* NoteEditorModel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -118,6 +119,7 @@
 		E0A000012F00000100000001 /* NoteExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteExporter.swift; sourceTree = "<group>"; };
 		E0A000012F00000100000003 /* ExportArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportArchive.swift; sourceTree = "<group>"; };
 		E0A000012F00000100000005 /* ExportNotesButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportNotesButton.swift; sourceTree = "<group>"; };
+		E0A000012F00000100000007 /* NoteEditorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteEditorModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -279,6 +281,7 @@
 				089352272A9C4D4900D22E99 /* FloatingButton.swift */,
 				08D93EB62A9860180083CE0F /* NoteCell.swift */,
 				A91093102895A50100F87E84 /* NoteDetail.swift */,
+				E0A000012F00000100000007 /* NoteEditorModel.swift */,
 				08D93EB42A985FD90083CE0F /* NoteLink.swift */,
 				A91092FA28959F4F00F87E84 /* NoteList.swift */,
 				A9EE0EA8289E310000012FE2 /* Router.swift */,
@@ -522,6 +525,7 @@
 				E0A000012F00000100000002 /* NoteExporter.swift in Sources */,
 				E0A000012F00000100000004 /* ExportArchive.swift in Sources */,
 				E0A000012F00000100000006 /* ExportNotesButton.swift in Sources */,
+				E0A000012F00000100000008 /* NoteEditorModel.swift in Sources */,
 				A9917915289869F500AD3C30 /* NoteStore.swift in Sources */,
 				08CA3D722A872BCD00CE06C6 /* DeleteAllNotesButton.swift in Sources */,
 				A9EE0EB328A01AF500012FE2 /* TextSettings.swift in Sources */,
