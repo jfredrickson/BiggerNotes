@@ -28,7 +28,7 @@ func show(_ view: some View) throws -> UIWindow {
     return window
 }
 
-// Wait up to 5 seconds for a condition to become true
+// Wait at least 5 seconds for a condition to become true
 @MainActor
 func waitUntil(_ condition: () throws -> Bool) async throws -> Bool {
     for _ in 0..<100 {

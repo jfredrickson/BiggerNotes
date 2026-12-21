@@ -29,6 +29,10 @@ struct Snackbar<Content: View, ActionLabel: View>: View {
     private let action: (() -> Void)?
     private let actionLabel: () -> ActionLabel
 
+    // Identifies the current message. A closing message stays on screen until its animation ends, so without this, a
+    // message shown during that time would take over the old one's timer and close right away.
+    @State private var messageID = 0
+
     init(
         isShowing: Binding<Bool>,
         timeout: Double = 0,
@@ -44,19 +48,34 @@ struct Snackbar<Content: View, ActionLabel: View>: View {
     }
 
     var body: some View {
-        if isShowing {
-            SnackbarMessage(isShowing: $isShowing, timeout: timeout, content: content, action: action, actionLabel: actionLabel)
+        ZStack {
+            if isShowing {
+                let id = messageID
+                SnackbarMessage(timeout: timeout, content: content, action: action, actionLabel: actionLabel) {
+                    // Ignore a message that's already closing
+                    guard id == messageID else { return }
+                    withAnimation {
+                        isShowing = false
+                    }
+                }
+                .id(id)
                 .transition(.offset(y: UIScreen.main.bounds.height))
+            }
+        }
+        .onChange(of: isShowing) { showing in
+            if !showing {
+                messageID += 1
+            }
         }
     }
 }
 
 private struct SnackbarMessage<Content: View, ActionLabel: View>: View {
-    @Binding var isShowing: Bool
     let timeout: Double
     let content: () -> Content
     let action: (() -> Void)?
     let actionLabel: () -> ActionLabel
+    let close: () -> Void
 
     @State private var timerConnection: Cancellable? = nil
     @State private var timer = Timer.publish(every: 0.1, on: .main, in: .default)
@@ -110,9 +129,7 @@ private struct SnackbarMessage<Content: View, ActionLabel: View>: View {
         }
         .onChange(of: timeElapsed) { elapsed in
             if elapsed >= timeout {
-                withAnimation {
-                    isShowing = false
-                }
+                close()
             }
         }
         .onDisappear {
@@ -127,9 +144,7 @@ private struct SnackbarMessage<Content: View, ActionLabel: View>: View {
                 }
                 .onEnded { value in
                     if offset > 30 {
-                        withAnimation {
-                            isShowing = false
-                        }
+                        close()
                     } else {
                         withAnimation {
                             offset = 0

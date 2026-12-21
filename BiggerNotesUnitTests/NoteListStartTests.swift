@@ -15,6 +15,7 @@ import Testing
 final class NoteListStartTests {
     private final class Phase: ObservableObject {
         @Published var current = ScenePhase.inactive
+        var delivered: ScenePhase? // The last phase that the views have reacted to
     }
 
     private struct Host: View {
@@ -22,7 +23,10 @@ final class NoteListStartTests {
         let router: Router
 
         var body: some View {
-            NoteList(router: router).environment(\.scenePhase, phase.current)
+            NoteList(router: router)
+                .environment(\.scenePhase, phase.current)
+                .onAppear { phase.delivered = phase.current }
+                .onChange(of: phase.current) { phase.delivered = $0 }
         }
     }
 
@@ -44,7 +48,7 @@ final class NoteListStartTests {
                 .environmentObject(TextSettings())
                 .environmentObject(newNoteRequest)
         )
-        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await waitUntil { phase.delivered == .inactive })
     }
 
     private func finish() {
@@ -55,7 +59,8 @@ final class NoteListStartTests {
     private func change(to phases: ScenePhase...) async throws {
         for newPhase in phases {
             phase.current = newPhase
-            try await Task.sleep(for: .milliseconds(200))
+            #expect(try await waitUntil { phase.delivered == newPhase })
+            try await Task.sleep(for: .milliseconds(100)) // Let any navigation happen
         }
     }
 
