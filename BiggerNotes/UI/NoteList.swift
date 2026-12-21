@@ -26,6 +26,9 @@ struct NoteList: View {
     @StateObject private var router: Router
     @SceneStorage("recentlyActiveNoteId") var recentlyActiveNoteId: String?
     @State var showUndoTrashSnackbar = false
+    // Whether the next activation is a start (a launch or a return from the background), rather than the end of a brief
+    // interruption such as Control Center
+    @State private var isStarting = true
     
     @SectionedFetchRequest<String, Note>(
         sectionIdentifier: \.categoryName,
@@ -136,18 +139,9 @@ struct NoteList: View {
             }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {
-                    if openRequestedNote() {
-                        return
-                    } else if appSettings.startWithNewNote && router.path.isEmpty {
-                        // Start a new note upon app open if that preference is set
-                        router.displayNewNote()
-                    } else if router.path.isEmpty {
-                        // Only restore navigation when path is empty (fresh launch/state restoration)
-                        if let recentlyActiveNoteId, let id = UUID(uuidString: recentlyActiveNoteId),
-                           let note = noteStore.note(withID: id) {
-                            router.displayNote(note)
-                        }
-                    }
+                    becomeActive()
+                } else if phase == .background {
+                    isStarting = true
                 }
             }
             .onChange(of: newNoteRequest.isPending) { _ in
@@ -157,6 +151,23 @@ struct NoteList: View {
             }
         }
         .environmentObject(router)
+    }
+
+    private func becomeActive() {
+        let wasStarting = isStarting
+        isStarting = false
+
+        // Only choose what to display when starting, and only if nothing is displayed already
+        if openRequestedNote() || !wasStarting || !router.path.isEmpty {
+            return
+        }
+        if appSettings.startWithNewNote {
+            router.displayNewNote()
+        } else if let recentlyActiveNoteId, let id = UUID(uuidString: recentlyActiveNoteId),
+                  let note = noteStore.note(withID: id) {
+            // Restore the note that was open when the app was last closed
+            router.displayNote(note)
+        }
     }
 
     // Open a new note if one was requested from outside of the app
