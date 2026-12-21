@@ -51,6 +51,10 @@ struct AppSettingsSheet: View {
                 }
                 
                 Section {
+                    ExportNotesButton()
+                }
+
+                Section {
                     DeleteAllNotesButton()
                 }
                 
