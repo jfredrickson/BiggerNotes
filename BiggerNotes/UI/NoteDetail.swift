@@ -15,9 +15,9 @@ struct NoteDetail: View {
     @FocusState var isEditing: Bool
     @State private var clearTrigger = UUID()
 
-    // Give this view a different identity for each note, since the editor is only created once per identity
-    init(note: Note, noteStore: NoteStore) {
-        _editor = StateObject(wrappedValue: NoteEditorModel(note: note, noteStore: noteStore))
+    // Give this view a different identity for each route, since the editor is only created once per identity
+    init(route: Route, noteStore: NoteStore) {
+        _editor = StateObject(wrappedValue: NoteEditorModel(route: route, noteStore: noteStore))
     }
 
     var body: some View {
@@ -87,9 +87,8 @@ struct NoteDetail: View {
 
 struct NoteDetailView_Previews: PreviewProvider {
     static var previews: some View {
-        let noteStore = NoteStore(withPersistenceController: .preview)
         return NavigationView {
-            NoteDetail(note: noteStore.new(), noteStore: noteStore)
+            NoteDetail(route: .draft(UUID()), noteStore: NoteStore(withPersistenceController: .preview))
                 .environmentObject(TextSettings())
                 .environmentObject(Router())
         }

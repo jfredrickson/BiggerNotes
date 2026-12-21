@@ -47,68 +47,69 @@ struct NoteEditingTests {
         let persistence = PersistenceController(inMemory: true)
         let noteStore = NoteStore(withPersistenceController: persistence)
         let router = Router()
-        let oldNote = noteStore.new()
-        oldNote.content = "Keep me"
-        noteStore.save()
-
+        let oldNote = noteStore.create(content: "Keep me")
         let window = try showNoteList(persistence, noteStore, router)
         defer { window.isHidden = true }
 
         router.displayNote(oldNote)
         _ = try await textView(in: window, showing: "Keep me")
 
-        // Same steps as the CreateNewNote intent
-        let newNote = noteStore.new()
-        router.displayNote(newNote)
+        // Same step as the CreateNewNote intent
+        router.displayNewNote()
         try await textView(in: window, showing: "").insertText("typed")
 
-        #expect(oldNote.content == "Keep me")
-        #expect(newNote.content == "typed")
+        #expect(Set(try persistence.savedContents()) == ["Keep me", "typed"])
     }
 
-    @Test func noteOpenedBeforeListAppearsIsKept() async throws {
+    @Test func newNoteOpenedBeforeListAppearsWorks() async throws {
         let persistence = PersistenceController(inMemory: true)
         let noteStore = NoteStore(withPersistenceController: persistence)
         let router = Router()
 
         // The CreateNewNote intent can run before the user interface exists
-        let note = noteStore.new()
-        router.displayNote(note)
+        router.displayNewNote()
         let window = try showNoteList(persistence, noteStore, router)
         defer { window.isHidden = true }
         try await textView(in: window, showing: "").insertText("typed")
 
-        #expect(note.managedObjectContext != nil)
-        #expect(note.content == "typed")
+        #expect(try persistence.savedContents() == ["typed"])
     }
 
-    @Test func typedTextIsSavedWhileNoteIsOpen() async throws {
+    @Test func draftBecomesNoteWithoutReplacingEditor() async throws {
         let persistence = PersistenceController(inMemory: true)
         let noteStore = NoteStore(withPersistenceController: persistence)
         let router = Router()
         let window = try showNoteList(persistence, noteStore, router)
         defer { window.isHidden = true }
 
-        router.displayNote(noteStore.new())
-        try await textView(in: window, showing: "").insertText("typed")
+        router.displayNewNote()
+        let editor = try await textView(in: window, showing: "")
+        #expect(try persistence.savedContents().isEmpty)
+
+        editor.insertText("t")
+        #expect(try await textView(in: window, showing: "t") === editor)
+        editor.insertText("yped")
 
         #expect(try await waitUntil { try persistence.savedContents() == ["typed"] })
-        #expect(router.path.count == 1)
+        #expect(try await textView(in: window, showing: "typed") === editor)
+        #expect(noteStore.note(withID: try #require(router.path.last?.noteID))?.content == "typed")
     }
 
-    @Test func closingEmptyNoteDeletesIt() async throws {
+    @Test func closingErasedNoteDeletesIt() async throws {
         let persistence = PersistenceController(inMemory: true)
         let noteStore = NoteStore(withPersistenceController: persistence)
         let router = Router()
+        let note = noteStore.create(content: "Erase me")
+        noteStore.create(content: "Keep me")
         let window = try showNoteList(persistence, noteStore, router)
         defer { window.isHidden = true }
 
-        router.displayNote(noteStore.new())
+        router.displayNote(note)
+        try await textView(in: window, showing: "Erase me").clear()
         _ = try await textView(in: window, showing: "")
-        #expect(try persistence.savedContents() == [""])
         router.displayNoteList()
 
-        #expect(try await waitUntil { try persistence.savedContents().isEmpty })
+        #expect(try await waitUntil { try persistence.savedContents() == ["Keep me"] })
     }
 
     // MARK: - Helpers

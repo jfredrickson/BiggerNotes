@@ -12,7 +12,7 @@ struct CreateNewNote: AppIntent {
     static var openAppWhenRun: Bool = true
 
     @MainActor func perform() async throws -> some IntentResult {
-        Router.shared.displayNote(NoteStore.shared.new())
+        Router.shared.displayNewNote()
         return .result()
     }
 }

@@ -5,20 +5,24 @@
 //  Created by Jeff Fredrickson on 8/1/22.
 //
 
-import SwiftUI
+import Combine
 import CoreData
+import SwiftUI
 
 // Contains all note data functionality. The app and intents should use the shared instance to ensure
 // they agree on data state.
 class NoteStore: NSObject, ObservableObject {
     static let shared = NoteStore(withPersistenceController: .shared)
 
-    // How long an abandoned empty note is kept before it is pruned
+    // How long a stored note may stay empty before it is pruned
     static let emptyNoteLifetime: TimeInterval = 24 * 60 * 60
 
     private let managedObjectContext: NSManagedObjectContext
     @Published var errorMessage: String?
     @Published var recentlyTrashedNote: Note?
+
+    // Announces each new note, so that every window showing the same draft switches to the stored note
+    let noteCreated = PassthroughSubject<Note, Never>()
     
     init(withPersistenceController persistenceController: PersistenceController) {
         if let errorMessage = persistenceController.errorMessage {
@@ -38,16 +42,14 @@ class NoteStore: NSObject, ObservableObject {
         }
     }
 
-    // Delete empty notes that were left behind, for example because the app was closed while one was open.
-    // Recent ones are kept, since they may be in use on another device or about to be displayed.
-    func prune(excluding openNotes: [Note]) {
+    // Delete empty notes that were left behind, for example because the app was closed right after erasing one.
+    // Only call this at launch, when no notes are open. Recent ones are kept, since they may be in use on another device.
+    func prune() {
         let cutoff = Date().addingTimeInterval(-NoteStore.emptyNoteLifetime)
         let fetchRequest = NSFetchRequest<Note>(entityName: "Note")
         fetchRequest.predicate = NSPredicate(format: "content == '' AND modified < %@", cutoff as NSDate)
         do {
-            for note in try managedObjectContext.fetch(fetchRequest) where !openNotes.contains(note) {
-                delete(note)
-            }
+            try managedObjectContext.fetch(fetchRequest).forEach(delete)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -68,10 +70,15 @@ class NoteStore: NSObject, ObservableObject {
         return try? managedObjectContext.fetch(fetchRequest).first
     }
 
-    // Create a new note with default values
-    func new() -> Note {
+    // Create and save a new note
+    @discardableResult
+    func create(id: UUID = UUID(), content: String, favorite: Bool = false) -> Note {
         let note = Note(context: managedObjectContext)
+        note.id = id
+        note.content = content
+        note.favorite = favorite
         save()
+        noteCreated.send(note)
         return note
     }
     
@@ -177,9 +184,7 @@ class NoteStore: NSObject, ObservableObject {
             "012345678901234567890123456789012345678901234567890123456789"
         ]
         for i in 0..<10 {
-            let newNote = new()
-            newNote.content = strings[Int.random(in: 0...2)]
-            newNote.favorite = (i % 3 == 0)
+            let newNote = create(content: strings[Int.random(in: 0...2)], favorite: i % 3 == 0)
             let randomOffset = TimeInterval(-i * 3600 - Int.random(in: 0...3599)) // Each note 1+ hours apart
             newNote.created = Date().addingTimeInterval(randomOffset)
             newNote.modified = newNote.created

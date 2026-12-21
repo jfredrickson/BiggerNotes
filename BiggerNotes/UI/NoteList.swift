@@ -32,7 +32,7 @@ struct NoteList: View {
             NSSortDescriptor(keyPath: \Note.favorite, ascending: false),
             NSSortDescriptor(keyPath: \Note.modified, ascending: false)
         ],
-        // Empty notes are hidden, since they are either still being written or about to be deleted
+        // Empty notes are hidden, since they are about to be deleted
         predicate: NSPredicate(format: "trashed == NO AND content != ''"),
         animation: .default
     )
@@ -56,9 +56,10 @@ struct NoteList: View {
                 }
                 .listStyle(SidebarListStyle())
                 .navigationBarTitle("Notes")
-                .navigationDestination(for: Note.self) { note in
-                    NoteDetail(note: note, noteStore: noteStore)
-                        .id(note.objectID)
+                .navigationDestination(for: Route.self) { route in
+                    NoteDetail(route: route, noteStore: noteStore)
+                        // Use a new editor for each note, even if one note directly replaces another
+                        .id(route)
                 }
                 .toolbar {
                     ToolbarItemGroup(placement: .navigationBarLeading) {
@@ -69,7 +70,7 @@ struct NoteList: View {
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         if (appSettings.newNoteButtonPosition.includesTop) {
                             Button {
-                                router.displayNote(noteStore.new())
+                                router.displayNewNote()
                             } label: {
                                 Label("New Note", systemImage: "square.and.pencil")
                             }
@@ -80,7 +81,7 @@ struct NoteList: View {
 
                 if (appSettings.newNoteButtonPosition.includesBottom) {
                     FloatingButton {
-                        router.displayNote(noteStore.new())
+                        router.displayNewNote()
                     } label: {
                         Image(systemName: "square.and.pencil")
                             .accessibility(value: Text("New Note"))
@@ -105,9 +106,6 @@ struct NoteList: View {
                 .id(noteStore.recentlyTrashedNote)
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
-            .onAppear {
-                noteStore.prune(excluding: router.path)
-            }
             .onDisappear {
                 showUndoTrashSnackbar = false
             }
@@ -116,15 +114,10 @@ struct NoteList: View {
                     showUndoTrashSnackbar = (trashedNote != nil)
                 }
             }
-            .onChange(of: router.path) { [oldPath = router.path] newPath in
-                // Discard notes that were closed without any text
-                for note in oldPath where !newPath.contains(note) {
-                    noteStore.discardIfEmpty(note)
-                }
-
+            .onChange(of: router.path) { newPath in
                 // Save/clear note ID whenever navigation changes
-                if let currentNote = newPath.last {
-                    recentlyActiveNoteId = currentNote.id?.uuidString
+                if let currentRoute = newPath.last {
+                    recentlyActiveNoteId = currentRoute.noteID?.uuidString
                 } else {
                     // User returned to NoteList - clear the saved note
                     recentlyActiveNoteId = nil
@@ -134,7 +127,7 @@ struct NoteList: View {
                 if phase == .active {
                     if appSettings.startWithNewNote && router.path.isEmpty {
                         // Start a new note upon app open if that preference is set
-                        router.displayNote(noteStore.new())
+                        router.displayNewNote()
                     } else if router.path.isEmpty {
                         // Only restore navigation when path is empty (fresh launch/state restoration)
                         if let recentlyActiveNoteId, let id = UUID(uuidString: recentlyActiveNoteId),

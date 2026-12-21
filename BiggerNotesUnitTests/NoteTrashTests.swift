@@ -17,10 +17,7 @@ struct NoteTrashTests {
     }
 
     private func makeNote(_ content: String) -> Note {
-        let note = noteStore.new()
-        note.content = content
-        noteStore.save()
-        return note
+        noteStore.create(content: content)
     }
 
     private func storedContents() throws -> [String?] {
@@ -78,7 +75,7 @@ struct NoteTrashTests {
     // MARK: - Empty notes
 
     private func makeEmptyNote(age: TimeInterval) -> Note {
-        let note = noteStore.new()
+        let note = makeNote("")
         note.modified = Date().addingTimeInterval(-age)
         noteStore.save()
         return note
@@ -87,18 +84,17 @@ struct NoteTrashTests {
     @Test func pruneOnlyRemovesOldEmptyNotes() throws {
         let day = NoteStore.emptyNoteLifetime
         let recent = makeEmptyNote(age: day / 2)
-        let open = makeEmptyNote(age: day * 2)
         _ = makeEmptyNote(age: day * 2)
         let written = makeNote("Keep me")
 
-        noteStore.prune(excluding: [open])
+        noteStore.prune()
 
         let remaining = try persistence.container.viewContext.fetch(NSFetchRequest<Note>(entityName: "Note"))
-        #expect(Set(remaining) == [recent, open, written])
+        #expect(Set(remaining) == [recent, written])
     }
 
     @Test func discardOnlyDeletesEmptyNotes() throws {
-        let empty = noteStore.new()
+        let empty = makeNote("")
         noteStore.discardIfEmpty(empty)
         noteStore.discardIfEmpty(empty) // Already deleted, so this should do nothing
         noteStore.discardIfEmpty(makeNote("Keep me"))

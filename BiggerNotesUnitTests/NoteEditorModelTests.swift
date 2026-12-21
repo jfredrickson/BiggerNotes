@@ -16,11 +16,11 @@ struct NoteEditorModelTests {
 
     init() {
         noteStore = NoteStore(withPersistenceController: persistence)
-        note = noteStore.new()
+        note = noteStore.create(content: "Old")
     }
 
     private func makeEditor(autosaveDelay: Duration) -> NoteEditorModel {
-        NoteEditorModel(note: note, noteStore: noteStore, autosaveDelay: autosaveDelay)
+        NoteEditorModel(route: .note(note), noteStore: noteStore, autosaveDelay: autosaveDelay)
     }
 
     @Test func savesAfterTypingPauses() async throws {
@@ -30,7 +30,7 @@ struct NoteEditorModelTests {
         editor.text = "Hi"
 
         #expect(note.content == "Hi")
-        #expect(try persistence.savedContents() == [""], "Nothing should be saved while typing")
+        #expect(try persistence.savedContents() == ["Old"], "Nothing should be saved while typing")
         #expect(try await waitUntil { try persistence.savedContents() == ["Hi"] })
     }
 
@@ -80,5 +80,62 @@ struct NoteEditorModelTests {
 
         editor.toggleFavorite()
         #expect(!editor.isFavorite)
+    }
+
+    // MARK: - Drafts
+
+    private func makeDraftEditor(_ id: UUID = UUID()) -> NoteEditorModel {
+        NoteEditorModel(route: .draft(id), noteStore: noteStore, autosaveDelay: .seconds(60))
+    }
+
+    @Test func blankDraftIsNeverStored() throws {
+        let editor = makeDraftEditor()
+
+        editor.toggleFavorite()
+        editor.text = ""
+        editor.close()
+        editor.trash()
+
+        #expect(try persistence.savedContents() == ["Old"])
+        #expect(noteStore.recentlyTrashedNote == nil)
+    }
+
+    @Test func typingStoresDraftWithItsIDAndFavorite() throws {
+        let id = UUID()
+        let editor = makeDraftEditor(id)
+
+        editor.toggleFavorite()
+        #expect(editor.isFavorite)
+        editor.text = "H"
+        editor.text = "Hi"
+        editor.close()
+
+        let stored = try #require(noteStore.note(withID: id))
+        #expect(stored.content == "Hi")
+        #expect(stored.favorite)
+        #expect(Set(try persistence.savedContents()) == ["Old", "Hi"])
+    }
+
+    @Test func sameDraftInTwoWindowsBecomesOneNote() throws {
+        let id = UUID()
+        let first = makeDraftEditor(id)
+        let second = makeDraftEditor(id)
+
+        first.text = "Hello"
+        #expect(second.text == "Hello")
+        second.text = "Hello there"
+
+        #expect(first.text == "Hello there")
+        first.close()
+        #expect(Set(try persistence.savedContents()) == ["Old", "Hello there"])
+    }
+
+    @Test func typingAfterNoteWasDeletedStoresItAgain() throws {
+        let editor = makeEditor(autosaveDelay: .seconds(60))
+        noteStore.delete(note)
+
+        editor.text = "Old and new"
+
+        #expect(try persistence.savedContents() == ["Old and new"])
     }
 }

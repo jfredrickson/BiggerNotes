@@ -25,6 +25,7 @@ struct BiggerNotesApp: App {
         
         // Permanently delete trashed notes at launch, when there can't be a pending undo
         NoteStore.shared.deleteAll(onlyTrashed: true)
+        NoteStore.shared.prune()
         
         if args.contains("-loadScreenshotData") {
             NoteStore.shared.loadScreenshotData()

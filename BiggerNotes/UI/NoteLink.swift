@@ -12,7 +12,7 @@ struct NoteLink: View {
     @ObservedObject var note: Note
     
     var body: some View {
-        NavigationLink(value: note) {
+        NavigationLink(value: Route.note(note)) {
             NoteCell(note: note)
                 .swipeActions(edge: .leading) {
                     Button {
@@ -39,7 +39,7 @@ struct NoteLink: View {
 
 struct NoteLink_Previews: PreviewProvider {
     static var previews: some View {
-        NoteLink(note: NoteStore(withPersistenceController: .preview).new())
+        NoteLink(note: NoteStore(withPersistenceController: .preview).create(content: "Preview"))
             .environmentObject(NoteStore(withPersistenceController: .preview))
             .environmentObject(AppSettings())
     }
