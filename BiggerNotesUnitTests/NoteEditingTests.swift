@@ -168,14 +168,6 @@ struct NoteEditingTests {
         )
     }
 
-    private func show(_ view: some View) throws -> UIWindow {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.makeKeyAndVisible()
-        return window
-    }
-
     // Wait for the window to contain a single text view with the expected text
     private func textView(in window: UIWindow, showing text: String) async throws -> UITextView {
         for _ in 0..<100 {

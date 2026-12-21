@@ -29,11 +29,6 @@ struct Snackbar<Content: View, ActionLabel: View>: View {
     private let action: (() -> Void)?
     private let actionLabel: () -> ActionLabel
 
-    @State private var timerConnection: Cancellable? = nil
-    @State private var timer = Timer.publish(every: 0.1, on: .main, in: .default)
-    @State private var timeElapsed: Double = 0
-    @State private var offset = CGFloat.zero
-    
     init(
         isShowing: Binding<Bool>,
         timeout: Double = 0,
@@ -47,7 +42,27 @@ struct Snackbar<Content: View, ActionLabel: View>: View {
         self.action = action
         self.actionLabel = actionLabel
     }
-    
+
+    var body: some View {
+        if isShowing {
+            SnackbarMessage(isShowing: $isShowing, timeout: timeout, content: content, action: action, actionLabel: actionLabel)
+                .transition(.offset(y: UIScreen.main.bounds.height))
+        }
+    }
+}
+
+private struct SnackbarMessage<Content: View, ActionLabel: View>: View {
+    @Binding var isShowing: Bool
+    let timeout: Double
+    let content: () -> Content
+    let action: (() -> Void)?
+    let actionLabel: () -> ActionLabel
+
+    @State private var timerConnection: Cancellable? = nil
+    @State private var timer = Timer.publish(every: 0.1, on: .main, in: .default)
+    @State private var timeElapsed: Double = 0
+    @State private var offset = CGFloat.zero
+
     var body: some View {
         HStack {
             content()
@@ -83,16 +98,18 @@ struct Snackbar<Content: View, ActionLabel: View>: View {
         .frame(idealWidth: .infinity, maxWidth: .infinity, minHeight: 50)
         .snackbarDynamicStyle()
         .fixedSize(horizontal: false, vertical: true)
-        .offset(y: isShowing ? offset : UIScreen.main.bounds.height)
+        .offset(y: offset)
         .padding()
         .onAppear {
-            startTimer()
+            if timeout > 0 {
+                startTimer()
+            }
         }
         .onReceive(timer) { t in
             timeElapsed += 0.1
         }
         .onChange(of: timeElapsed) { elapsed in
-            if timeout > 0 && elapsed >= timeout {
+            if elapsed >= timeout {
                 withAnimation {
                     isShowing = false
                 }

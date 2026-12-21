@@ -101,8 +101,8 @@ struct NoteList: View {
                 } action: {
                     withAnimation {
                         noteStore.restoreRecentlyTrashedNote()
+                        showUndoTrashSnackbar = false
                     }
-                    showUndoTrashSnackbar.toggle()
                 } actionLabel: {
                     HStack {
                         Image(systemName: "arrow.uturn.backward.circle")

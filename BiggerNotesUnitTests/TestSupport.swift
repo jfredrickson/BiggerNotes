@@ -4,6 +4,8 @@
 //
 
 import CoreData
+import SwiftUI
+import Testing
 @testable import BiggerNotes
 
 extension PersistenceController {
@@ -14,6 +16,16 @@ extension PersistenceController {
             try context.fetch(NSFetchRequest<Note>(entityName: "Note")).map { $0.content ?? "" }
         }
     }
+}
+
+// Display a view in a new window. Hide the window when finished with it.
+@MainActor
+func show(_ view: some View) throws -> UIWindow {
+    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let window = UIWindow(windowScene: scene)
+    window.rootViewController = UIHostingController(rootView: view)
+    window.makeKeyAndVisible()
+    return window
 }
 
 // Wait up to 5 seconds for a condition to become true
