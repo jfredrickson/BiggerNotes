@@ -23,6 +23,9 @@ struct BiggerNotesApp: App {
             PersistenceController.shared.resetData()
         }
         
+        // Permanently delete trashed notes at launch, when there can't be a pending undo
+        NoteService().deleteAll(onlyTrashed: true)
+        
         if args.contains("-loadScreenshotData") {
             PersistenceController.shared.loadScreenshotData()
         }
@@ -67,8 +70,7 @@ struct BiggerNotesApp: App {
         }
         .onChange(of: scenePhase) { phase in
             if phase == .background {
-                // Delete trashed notes and save all data upon app close
-                noteService.deleteAll(onlyTrashed: true)
+                // Trashed notes are kept, since the user may still come back and undo
                 noteService.save()
             }
         }

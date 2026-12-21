@@ -75,9 +75,20 @@ class NoteService: NSObject, ObservableObject {
     
     // Restore a specific note from the trash
     func restore(_ note: Note) {
-        note.trashed = false
         recentlyTrashedNote = nil
+        guard exists(note) else {
+            errorMessage = "This note was permanently deleted and can't be restored."
+            return
+        }
+        note.trashed = false
         save()
+    }
+
+    // Whether a note is still stored. It may have been permanently deleted, possibly by another device.
+    private func exists(_ note: Note) -> Bool {
+        let fetchRequest = NSFetchRequest<Note>(entityName: "Note")
+        fetchRequest.predicate = NSPredicate(format: "SELF == %@", note.objectID)
+        return ((try? managedObjectContext.count(for: fetchRequest)) ?? 0) > 0
     }
 
     // Delete a specific note
@@ -97,6 +108,7 @@ class NoteService: NSObject, ObservableObject {
         batchDeleteRequest.resultType = .resultTypeObjectIDs
         do {
             let batchDeleteResult = try managedObjectContext.execute(batchDeleteRequest) as? NSBatchDeleteResult
+            recentlyTrashedNote = nil
             if let result = batchDeleteResult?.result {
                 let deletedNotes = [NSDeletedObjectsKey: result]
                 NSManagedObjectContext.mergeChanges(fromRemoteContextSave: deletedNotes, into: [managedObjectContext])
