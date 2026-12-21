@@ -34,6 +34,10 @@ struct TextView: UIViewRepresentable {
     }
 
     func updateUIView(_ textView: UITextView, context: Context) {
+        // The coordinator outlives this struct, so keep it pointed at the current text binding.
+        // Otherwise, edits could be written to a previously displayed note.
+        context.coordinator.parent = self
+
         // Avoid duplicate updates due to SwiftUI triggering updateUIView and UIKit triggering textViewDidChange
         if textView.font != font {
             textView.font = font

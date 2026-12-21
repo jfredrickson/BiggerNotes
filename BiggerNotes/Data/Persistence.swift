@@ -38,16 +38,28 @@ final class PersistenceController {
         return persistenceController
     }()
 
+    // Share one model between containers. Loading it more than once makes Core Data unable to tell
+    // which entity belongs to the Note class.
+    private static let model: NSManagedObjectModel = {
+        guard let url = Bundle.main.url(forResource: "BiggerNotes", withExtension: "momd"),
+              let model = NSManagedObjectModel(contentsOf: url) else {
+            fatalError("Could not load the BiggerNotes data model")
+        }
+        return model
+    }()
+
     let container: NSPersistentCloudKitContainer
     var errorMessage: String?
 
     init(inMemory: Bool = false) {
-        container = NSPersistentCloudKitContainer(name: "BiggerNotes")
+        container = NSPersistentCloudKitContainer(name: "BiggerNotes", managedObjectModel: Self.model)
         container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
         container.viewContext.automaticallyMergesChangesFromParent = true
 
         if inMemory {
             container.persistentStoreDescriptions.first?.url = URL(fileURLWithPath: "/dev/null")
+            // Never sync preview or test data to iCloud
+            container.persistentStoreDescriptions.first?.cloudKitContainerOptions = nil
         }
 
         // Load persistent stores immediately (works locally even without CloudKit)
@@ -60,6 +72,8 @@ final class PersistenceController {
         }
 
         #if DEBUG
+        guard !inMemory else { return }
+
         // Initialize CloudKit schema in debug builds (will fail gracefully if CloudKit unavailable)
         CKContainer.default().accountStatus { [weak self] status, _ in
             if status == .available {

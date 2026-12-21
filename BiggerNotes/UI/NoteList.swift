@@ -57,6 +57,8 @@ struct NoteList: View {
                 .navigationBarTitle("Notes")
                 .navigationDestination(for: Note.self) { note in
                     NoteDetail(note: note)
+                        // Use a new editor for each note, even if one note directly replaces another
+                        .id(note.objectID)
                 }
                 .toolbar {
                     ToolbarItemGroup(placement: .navigationBarLeading) {
