@@ -9,7 +9,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ExportNotesButton: View {
-    @EnvironmentObject var noteService: NoteService
+    @EnvironmentObject var noteStore: NoteStore
     @State private var isPreparing = false
     @State private var isPresentingExporter = false
     @State private var archive = ExportArchive(data: Data())
@@ -44,7 +44,7 @@ struct ExportNotesButton: View {
     }
 
     private func prepareExport() {
-        let notes = noteService.exportableNotes()
+        let notes = noteStore.exportableNotes()
         guard !notes.isEmpty else {
             errorMessage = "There are no notes to export."
             return

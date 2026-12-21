@@ -10,16 +10,16 @@ import Testing
 @MainActor
 struct NoteTrashTests {
     private let persistence = PersistenceController(inMemory: true)
-    private let noteService: NoteService
+    private let noteStore: NoteStore
 
     init() {
-        noteService = NoteService(withPersistenceController: persistence)
+        noteStore = NoteStore(withPersistenceController: persistence)
     }
 
     private func makeNote(_ content: String) -> Note {
-        let note = noteService.new()
+        let note = noteStore.new()
         note.content = content
-        noteService.save()
+        noteStore.save()
         return note
     }
 
@@ -29,85 +29,93 @@ struct NoteTrashTests {
 
     @Test func undoRestoresTrashedNote() throws {
         let note = makeNote("Keep me")
-        noteService.trash(note)
+        noteStore.trash(note)
         #expect(note.trashed)
 
-        noteService.restoreRecentlyTrashedNote()
+        noteStore.restoreRecentlyTrashedNote()
 
         #expect(!note.trashed)
-        #expect(noteService.recentlyTrashedNote == nil)
-        #expect(noteService.errorMessage == nil)
+        #expect(noteStore.recentlyTrashedNote == nil)
+        #expect(noteStore.errorMessage == nil)
         #expect(try storedContents() == ["Keep me"])
     }
 
     @Test func purgeOnlyRemovesTrashedNotes() throws {
         _ = makeNote("Keep me")
-        noteService.trash(makeNote("Trash me"))
+        noteStore.trash(makeNote("Trash me"))
 
-        noteService.deleteAll(onlyTrashed: true)
+        noteStore.deleteAll(onlyTrashed: true)
 
         #expect(try storedContents() == ["Keep me"])
     }
 
     @Test(arguments: [true, false])
     func permanentDeletionWithdrawsUndo(onlyTrashed: Bool) {
-        noteService.trash(makeNote("Trash me"))
+        noteStore.trash(makeNote("Trash me"))
 
-        noteService.deleteAll(onlyTrashed: onlyTrashed)
+        noteStore.deleteAll(onlyTrashed: onlyTrashed)
 
-        #expect(noteService.recentlyTrashedNote == nil)
+        #expect(noteStore.recentlyTrashedNote == nil)
     }
 
     @Test func deletingAnotherNoteKeepsUndo() {
         let trashed = makeNote("Trash me")
-        noteService.trash(trashed)
+        noteStore.trash(trashed)
 
-        noteService.delete(makeNote("Something else"))
+        noteStore.delete(makeNote("Something else"))
 
-        #expect(noteService.recentlyTrashedNote == trashed)
+        #expect(noteStore.recentlyTrashedNote == trashed)
+    }
+
+    @Test func findsNoteByID() throws {
+        let note = makeNote("Find me")
+        _ = makeNote("Not me")
+
+        #expect(noteStore.note(withID: try #require(note.id)) == note)
+        #expect(noteStore.note(withID: UUID()) == nil)
     }
 
     // MARK: - Empty notes
 
     private func makeEmptyNote(age: TimeInterval) -> Note {
-        let note = noteService.new()
+        let note = noteStore.new()
         note.modified = Date().addingTimeInterval(-age)
-        noteService.save()
+        noteStore.save()
         return note
     }
 
     @Test func pruneOnlyRemovesOldEmptyNotes() throws {
-        let day = NoteService.emptyNoteLifetime
+        let day = NoteStore.emptyNoteLifetime
         let recent = makeEmptyNote(age: day / 2)
         let open = makeEmptyNote(age: day * 2)
         _ = makeEmptyNote(age: day * 2)
         let written = makeNote("Keep me")
 
-        noteService.prune(excluding: [open])
+        noteStore.prune(excluding: [open])
 
         let remaining = try persistence.container.viewContext.fetch(NSFetchRequest<Note>(entityName: "Note"))
         #expect(Set(remaining) == [recent, open, written])
     }
 
     @Test func discardOnlyDeletesEmptyNotes() throws {
-        let empty = noteService.new()
-        noteService.discardIfEmpty(empty)
-        noteService.discardIfEmpty(empty) // Already deleted, so this should do nothing
-        noteService.discardIfEmpty(makeNote("Keep me"))
+        let empty = noteStore.new()
+        noteStore.discardIfEmpty(empty)
+        noteStore.discardIfEmpty(empty) // Already deleted, so this should do nothing
+        noteStore.discardIfEmpty(makeNote("Keep me"))
 
         #expect(try storedContents() == ["Keep me"])
-        #expect(noteService.errorMessage == nil)
+        #expect(noteStore.errorMessage == nil)
     }
 
     @Test func undoReportsWhenNoteIsAlreadyGone() throws {
-        noteService.trash(makeNote("Trash me"))
+        noteStore.trash(makeNote("Trash me"))
         // Delete through a separate service, so this one still offers undo
-        NoteService(withPersistenceController: persistence).deleteAll(onlyTrashed: true)
+        NoteStore(withPersistenceController: persistence).deleteAll(onlyTrashed: true)
 
-        noteService.restoreRecentlyTrashedNote()
+        noteStore.restoreRecentlyTrashedNote()
 
-        #expect(noteService.errorMessage != nil)
-        #expect(noteService.recentlyTrashedNote == nil)
+        #expect(noteStore.errorMessage != nil)
+        #expect(noteStore.recentlyTrashedNote == nil)
         #expect(try storedContents().isEmpty)
     }
 }

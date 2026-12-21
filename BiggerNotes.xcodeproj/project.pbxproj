@@ -33,7 +33,7 @@
 		A910931928962CB200F87E84 /* TextSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A910931828962CB200F87E84 /* TextSettingsSheet.swift */; };
 		A92146E72DFA792A00C79067 /* SettingsColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A92146E62DFA792A00C79067 /* SettingsColor.swift */; };
 		A966ED6A2E8B3F16001BB971 /* BiggerNotes.icon in Resources */ = {isa = PBXBuildFile; fileRef = A966ED692E8B3F16001BB971 /* BiggerNotes.icon */; };
-		A9917915289869F500AD3C30 /* NoteService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9917914289869F500AD3C30 /* NoteService.swift */; };
+		A9917915289869F500AD3C30 /* NoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9917914289869F500AD3C30 /* NoteStore.swift */; };
 		A99179172898917500AD3C30 /* View+ErrorAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = A99179162898917500AD3C30 /* View+ErrorAlert.swift */; };
 		A9B0D482298C1507005B58B3 /* TextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9B0D481298C1507005B58B3 /* TextView.swift */; };
 		A9EE0EA7289E305300012FE2 /* CreateNewNote.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9EE0EA6289E305300012FE2 /* CreateNewNote.swift */; };
@@ -105,7 +105,7 @@
 		A944827B289B1B2B00F6E7FC /* BiggerNotes.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BiggerNotes.entitlements; sourceTree = "<group>"; };
 		A966ED692E8B3F16001BB971 /* BiggerNotes.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = BiggerNotes.icon; sourceTree = "<group>"; };
 		A9913CFC28D13AAB00D7DC73 /* PRIVACY.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = PRIVACY.md; sourceTree = "<group>"; };
-		A9917914289869F500AD3C30 /* NoteService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteService.swift; sourceTree = "<group>"; };
+		A9917914289869F500AD3C30 /* NoteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteStore.swift; sourceTree = "<group>"; };
 		A99179162898917500AD3C30 /* View+ErrorAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "View+ErrorAlert.swift"; sourceTree = "<group>"; };
 		A9B0D481298C1507005B58B3 /* TextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextView.swift; sourceTree = "<group>"; };
 		A9E4F2232E8CDB0100377EF2 /* BiggerNotesScreenshots.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BiggerNotesScreenshots.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -215,7 +215,7 @@
 			isa = PBXGroup;
 			children = (
 				E0A000012F00000100000001 /* NoteExporter.swift */,
-				A9917914289869F500AD3C30 /* NoteService.swift */,
+				A9917914289869F500AD3C30 /* NoteStore.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -522,7 +522,7 @@
 				E0A000012F00000100000002 /* NoteExporter.swift in Sources */,
 				E0A000012F00000100000004 /* ExportArchive.swift in Sources */,
 				E0A000012F00000100000006 /* ExportNotesButton.swift in Sources */,
-				A9917915289869F500AD3C30 /* NoteService.swift in Sources */,
+				A9917915289869F500AD3C30 /* NoteStore.swift in Sources */,
 				08CA3D722A872BCD00CE06C6 /* DeleteAllNotesButton.swift in Sources */,
 				A9EE0EB328A01AF500012FE2 /* TextSettings.swift in Sources */,
 			);

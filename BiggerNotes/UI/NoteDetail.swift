@@ -10,7 +10,7 @@ import SwiftUI
 struct NoteDetail: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var router: Router
-    @EnvironmentObject var noteService: NoteService
+    @EnvironmentObject var noteStore: NoteStore
     @EnvironmentObject var textSettings: TextSettings
     @ObservedObject var note: Note
     @FocusState var isEditing: Bool
@@ -23,12 +23,12 @@ struct NoteDetail: View {
                 .textColor(textSettings.uiTextColor)
                 .backgroundColor(.clear)
                 .background(Color(textSettings.uiBackgroundColor).ignoresSafeArea(.all))
-                .onDisappear { noteService.save() }
+                .onDisappear { noteStore.save() }
                 .task(id: note.content) {
                     // Save when typing pauses. Each change restarts this task, cancelling the previous one.
                     do {
                         try await Task.sleep(for: .seconds(1))
-                        noteService.save()
+                        noteStore.save()
                     } catch {
                         // Cancelled by further typing or by closing the note, which saves on its own
                     }
@@ -53,7 +53,7 @@ struct NoteDetail: View {
                 }
                 // Favorite
                 Button {
-                    noteService.toggleFavorite(note)
+                    noteStore.toggleFavorite(note)
                 } label: {
                     Label("Toggle Favorite",systemImage: note.favorite ? "star.fill" : "star")
                         .foregroundColor(note.favorite ? .yellow : .accentColor)
@@ -67,7 +67,7 @@ struct NoteDetail: View {
                     }
                     // Delete
                     Button(role: .destructive) {
-                        noteService.trash(note)
+                        noteStore.trash(note)
                         dismiss()
                     } label: {
                         Label("Delete note", systemImage: "trash")
@@ -93,8 +93,8 @@ struct NoteDetail: View {
 struct NoteDetailView_Previews: PreviewProvider {
     static var previews: some View {
         return NavigationView {
-            NoteDetail(note: NoteService(withPersistenceController: .preview).new())
-                .environmentObject(NoteService(withPersistenceController: .preview))
+            NoteDetail(note: NoteStore(withPersistenceController: .preview).new())
+                .environmentObject(NoteStore(withPersistenceController: .preview))
                 .environmentObject(TextSettings())
                 .environmentObject(Router())
         }

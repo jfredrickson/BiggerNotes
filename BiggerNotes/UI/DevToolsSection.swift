@@ -8,12 +8,12 @@
 import SwiftUI
 
 struct DevToolsSection: View {
-    @EnvironmentObject var noteService: NoteService
+    @EnvironmentObject var noteStore: NoteStore
     
     var body: some View {
         Section {
             Button {
-                noteService.generateTestData()
+                noteStore.generateTestData()
             } label: {
                 Text("Generate test notes")
             }

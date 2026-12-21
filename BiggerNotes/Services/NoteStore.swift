@@ -1,5 +1,5 @@
 //
-//  NoteService.swift
+//  NoteStore.swift
 //  BiggerNotes
 //
 //  Created by Jeff Fredrickson on 8/1/22.
@@ -8,7 +8,11 @@
 import SwiftUI
 import CoreData
 
-class NoteService: NSObject, ObservableObject {
+// Contains all note data functionality. The app and intents should use the shared instance to ensure
+// they agree on data state.
+class NoteStore: NSObject, ObservableObject {
+    static let shared = NoteStore(withPersistenceController: .shared)
+
     // How long an abandoned empty note is kept before it is pruned
     static let emptyNoteLifetime: TimeInterval = 24 * 60 * 60
 
@@ -16,10 +20,6 @@ class NoteService: NSObject, ObservableObject {
     @Published var errorMessage: String?
     @Published var recentlyTrashedNote: Note?
     
-    override convenience init() {
-        self.init(withPersistenceController: PersistenceController.shared)
-    }
-
     init(withPersistenceController persistenceController: PersistenceController) {
         if let errorMessage = persistenceController.errorMessage {
             self.errorMessage = errorMessage
@@ -41,7 +41,7 @@ class NoteService: NSObject, ObservableObject {
     // Delete empty notes that were left behind, for example because the app was closed while one was open.
     // Recent ones are kept, since they may be in use on another device or about to be displayed.
     func prune(excluding openNotes: [Note]) {
-        let cutoff = Date().addingTimeInterval(-NoteService.emptyNoteLifetime)
+        let cutoff = Date().addingTimeInterval(-NoteStore.emptyNoteLifetime)
         let fetchRequest = NSFetchRequest<Note>(entityName: "Note")
         fetchRequest.predicate = NSPredicate(format: "content == '' AND modified < %@", cutoff as NSDate)
         do {
@@ -58,6 +58,14 @@ class NoteService: NSObject, ObservableObject {
         // The note has no context if it was already deleted
         guard note.managedObjectContext != nil, !note.isDeleted, note.content?.isEmpty ?? true else { return }
         delete(note)
+    }
+
+    // Find a note by its ID
+    func note(withID id: UUID) -> Note? {
+        let fetchRequest = NSFetchRequest<Note>(entityName: "Note")
+        fetchRequest.predicate = NSPredicate(format: "id == %@", id as CVarArg)
+        fetchRequest.fetchLimit = 1
+        return try? managedObjectContext.fetch(fetchRequest).first
     }
 
     // Create a new note with default values
@@ -177,5 +185,30 @@ class NoteService: NSObject, ObservableObject {
             newNote.modified = newNote.created
         }
         save()
+    }
+
+    // Load the notes shown in App Store screenshots
+    func loadScreenshotData() {
+        let strings = [
+            "Hello! I'm deaf, we can type to each other here.",
+            "The quick brown fox jumped over the lazy dog.",
+            "I'd like a large iced tea, please."
+        ]
+        for i in 0..<strings.count {
+            let newNote = Note(context: managedObjectContext)
+            newNote.id = UUID(uuidString: "00000000-0000-0000-0000-00000000000\(i)")
+            newNote.content = strings[i]
+            newNote.created = Date.now
+            newNote.modified = newNote.created
+            newNote.favorite = (i == 0)
+            newNote.trashed = false
+        }
+        do {
+            try managedObjectContext.save()
+        } catch {
+            // Unhandled error is OK here since this is only for screenshots.
+            let nsError = error as NSError
+            fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
+        }
     }
 }

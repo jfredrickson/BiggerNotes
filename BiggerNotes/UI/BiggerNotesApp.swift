@@ -11,7 +11,7 @@ import CoreData
 @main
 struct BiggerNotesApp: App {
     @Environment(\.scenePhase) var scenePhase
-    @StateObject var noteService = NoteService()
+    @StateObject var noteStore = NoteStore.shared
     @StateObject var appSettings = AppSettings()
     @StateObject var textSettings = TextSettings()
     @StateObject var router = Router.shared
@@ -20,14 +20,14 @@ struct BiggerNotesApp: App {
         let args = ProcessInfo.processInfo.arguments
         
         if args.contains("-resetData") {
-            PersistenceController.shared.resetData()
+            NoteStore.shared.deleteAll()
         }
         
         // Permanently delete trashed notes at launch, when there can't be a pending undo
-        NoteService().deleteAll(onlyTrashed: true)
+        NoteStore.shared.deleteAll(onlyTrashed: true)
         
         if args.contains("-loadScreenshotData") {
-            PersistenceController.shared.loadScreenshotData()
+            NoteStore.shared.loadScreenshotData()
         }
         
         if args.contains("-screenshotVariation1") {
@@ -62,7 +62,7 @@ struct BiggerNotesApp: App {
     var body: some Scene {
         WindowGroup {
             NoteList()
-                .environmentObject(noteService)
+                .environmentObject(noteStore)
                 .environmentObject(appSettings)
                 .environmentObject(textSettings)
                 .environmentObject(router)
@@ -71,7 +71,7 @@ struct BiggerNotesApp: App {
         .onChange(of: scenePhase) { phase in
             if phase == .background {
                 // Trashed notes are kept, since the user may still come back and undo
-                noteService.save()
+                noteStore.save()
             }
         }
     }

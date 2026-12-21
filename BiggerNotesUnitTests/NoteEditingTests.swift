@@ -45,20 +45,20 @@ struct NoteEditingTests {
 
     @Test func replacingOpenNoteDoesNotOverwriteIt() async throws {
         let persistence = PersistenceController(inMemory: true)
-        let noteService = NoteService(withPersistenceController: persistence)
+        let noteStore = NoteStore(withPersistenceController: persistence)
         let router = Router()
-        let oldNote = noteService.new()
+        let oldNote = noteStore.new()
         oldNote.content = "Keep me"
-        noteService.save()
+        noteStore.save()
 
-        let window = try showNoteList(persistence, noteService, router)
+        let window = try showNoteList(persistence, noteStore, router)
         defer { window.isHidden = true }
 
         router.displayNote(oldNote)
         _ = try await textView(in: window, showing: "Keep me")
 
         // Same steps as the CreateNewNote intent
-        let newNote = noteService.new()
+        let newNote = noteStore.new()
         router.displayNote(newNote)
         try await textView(in: window, showing: "").insertText("typed")
 
@@ -68,13 +68,13 @@ struct NoteEditingTests {
 
     @Test func noteOpenedBeforeListAppearsIsKept() async throws {
         let persistence = PersistenceController(inMemory: true)
-        let noteService = NoteService(withPersistenceController: persistence)
+        let noteStore = NoteStore(withPersistenceController: persistence)
         let router = Router()
 
         // The CreateNewNote intent can run before the user interface exists
-        let note = noteService.new()
+        let note = noteStore.new()
         router.displayNote(note)
-        let window = try showNoteList(persistence, noteService, router)
+        let window = try showNoteList(persistence, noteStore, router)
         defer { window.isHidden = true }
         try await textView(in: window, showing: "").insertText("typed")
 
@@ -84,12 +84,12 @@ struct NoteEditingTests {
 
     @Test func typedTextIsSavedWhileNoteIsOpen() async throws {
         let persistence = PersistenceController(inMemory: true)
-        let noteService = NoteService(withPersistenceController: persistence)
+        let noteStore = NoteStore(withPersistenceController: persistence)
         let router = Router()
-        let window = try showNoteList(persistence, noteService, router)
+        let window = try showNoteList(persistence, noteStore, router)
         defer { window.isHidden = true }
 
-        router.displayNote(noteService.new())
+        router.displayNote(noteStore.new())
         try await textView(in: window, showing: "").insertText("typed")
 
         #expect(try await waitUntil { try savedContents(persistence) == ["typed"] })
@@ -98,12 +98,12 @@ struct NoteEditingTests {
 
     @Test func closingEmptyNoteDeletesIt() async throws {
         let persistence = PersistenceController(inMemory: true)
-        let noteService = NoteService(withPersistenceController: persistence)
+        let noteStore = NoteStore(withPersistenceController: persistence)
         let router = Router()
-        let window = try showNoteList(persistence, noteService, router)
+        let window = try showNoteList(persistence, noteStore, router)
         defer { window.isHidden = true }
 
-        router.displayNote(noteService.new())
+        router.displayNote(noteStore.new())
         _ = try await textView(in: window, showing: "")
         #expect(try savedContents(persistence) == [""])
         router.displayNoteList()
@@ -113,11 +113,11 @@ struct NoteEditingTests {
 
     // MARK: - Helpers
 
-    private func showNoteList(_ persistence: PersistenceController, _ noteService: NoteService, _ router: Router) throws -> UIWindow {
+    private func showNoteList(_ persistence: PersistenceController, _ noteStore: NoteStore, _ router: Router) throws -> UIWindow {
         try show(
             NoteList()
                 .environment(\.managedObjectContext, persistence.container.viewContext)
-                .environmentObject(noteService)
+                .environmentObject(noteStore)
                 .environmentObject(AppSettings())
                 .environmentObject(TextSettings())
                 .environmentObject(router)
