@@ -25,16 +25,20 @@ class NoteStore: NSObject, ObservableObject {
     let noteCreated = PassthroughSubject<Note, Never>()
     
     init(withPersistenceController persistenceController: PersistenceController) {
-        if let errorMessage = persistenceController.errorMessage {
-            self.errorMessage = errorMessage
-        }
+        self.errorMessage = persistenceController.errorMessage
         self.managedObjectContext = persistenceController.container.viewContext
         super.init()
     }
 
+    // Whether the database could be opened. If it couldn't, Core Data crashes when saving or deleting.
+    private var isDatabaseOpen: Bool {
+        managedObjectContext.persistentStoreCoordinator?.persistentStores.isEmpty == false
+    }
+
     // Save the entire Core Data context
     func save() {
-        guard managedObjectContext.hasChanges else { return }
+        // If the database isn't open, the user was already told that nothing will be saved
+        guard isDatabaseOpen, managedObjectContext.hasChanges else { return }
         do {
             try managedObjectContext.save()
         } catch {
@@ -130,6 +134,7 @@ class NoteStore: NSObject, ObservableObject {
     
     // Delete all notes, optionally only deleting trashed notes
     func deleteAll(onlyTrashed: Bool = false) {
+        guard isDatabaseOpen else { return }
         let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: "Note")
         if onlyTrashed {
             fetchRequest.predicate = NSPredicate(format: "trashed == YES")

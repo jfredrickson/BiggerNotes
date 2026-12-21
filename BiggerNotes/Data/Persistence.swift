@@ -49,30 +49,39 @@ final class PersistenceController {
     }()
 
     let container: NSPersistentCloudKitContainer
-    var errorMessage: String?
+    private(set) var errorMessage: String?
 
-    init(inMemory: Bool = false) {
+    convenience init(inMemory: Bool = false) {
+        self.init(localStoreURL: inMemory ? URL(fileURLWithPath: "/dev/null") : nil)
+    }
+
+    // Optionally use a store other than the user's own notes, such as for previews and tests
+    init(localStoreURL: URL?) {
         container = NSPersistentCloudKitContainer(name: "BiggerNotes", managedObjectModel: Self.model)
         container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
         container.viewContext.automaticallyMergesChangesFromParent = true
 
-        if inMemory {
-            container.persistentStoreDescriptions.first?.url = URL(fileURLWithPath: "/dev/null")
+        if let localStoreURL {
+            container.persistentStoreDescriptions.first?.url = localStoreURL
             // Never sync preview or test data to iCloud
             container.persistentStoreDescriptions.first?.cloudKitContainerOptions = nil
         }
 
-        // Load persistent stores immediately (works locally even without CloudKit)
+        // Load persistent stores immediately (works locally even without CloudKit). This finishes before continuing, so
+        // the error message is available as soon as this object is.
         container.loadPersistentStores { [weak self] (_, error) in
-            if let error = error as NSError? {
-                DispatchQueue.main.async {
-                    self?.errorMessage = error.localizedDescription
-                }
+            if let error {
+                self?.errorMessage = """
+                    Your notes couldn't be opened, and anything you write now won't be saved. \
+                    Try closing the app completely and opening it again.
+
+                    \(error.localizedDescription)
+                    """
             }
         }
 
         #if DEBUG
-        guard !inMemory else { return }
+        guard localStoreURL == nil else { return }
 
         // Initialize CloudKit schema in debug builds (will fail gracefully if CloudKit unavailable)
         CKContainer.default().accountStatus { [weak self] status, _ in
