@@ -15,6 +15,9 @@
 		0847AED52A66FEAB00A60344 /* UIFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0847AED42A66FEAB00A60344 /* UIFont.swift */; };
 		0875267C2A93E23C007795F8 /* FontPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0875267B2A93E23C007795F8 /* FontPicker.swift */; };
 		089352282A9C4D4900D22E99 /* FloatingButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 089352272A9C4D4900D22E99 /* FloatingButton.swift */; };
+		E0A000012F00000100000002 /* NoteExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0A000012F00000100000001 /* NoteExporter.swift */; };
+		E0A000012F00000100000004 /* ExportArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0A000012F00000100000003 /* ExportArchive.swift */; };
+		E0A000012F00000100000006 /* ExportNotesButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0A000012F00000100000005 /* ExportNotesButton.swift */; };
 		08CA3D722A872BCD00CE06C6 /* DeleteAllNotesButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08CA3D712A872BCD00CE06C6 /* DeleteAllNotesButton.swift */; };
 		08D93EAF2A97B59A0083CE0F /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08D93EAE2A97B59A0083CE0F /* SettingsSheet.swift */; };
 		08D93EB12A97BDA10083CE0F /* SettingsButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08D93EB02A97BDA10083CE0F /* SettingsButton.swift */; };
@@ -75,6 +78,9 @@
 		0875267B2A93E23C007795F8 /* FontPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FontPicker.swift; sourceTree = "<group>"; };
 		089352272A9C4D4900D22E99 /* FloatingButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingButton.swift; sourceTree = "<group>"; };
 		0893522A2A9CFDB500D22E99 /* BiggerNotes 2.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = "BiggerNotes 2.xcdatamodel"; sourceTree = "<group>"; };
+		E0A000012F00000100000001 /* NoteExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteExporter.swift; sourceTree = "<group>"; };
+		E0A000012F00000100000003 /* ExportArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportArchive.swift; sourceTree = "<group>"; };
+		E0A000012F00000100000005 /* ExportNotesButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportNotesButton.swift; sourceTree = "<group>"; };
 		08CA3D712A872BCD00CE06C6 /* DeleteAllNotesButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteAllNotesButton.swift; sourceTree = "<group>"; };
 		08D93EAE2A97B59A0083CE0F /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheet.swift; sourceTree = "<group>"; };
 		08D93EB02A97BDA10083CE0F /* SettingsButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsButton.swift; sourceTree = "<group>"; };
@@ -208,6 +214,7 @@
 		A937EBFD2F35873A0024CBA1 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				E0A000012F00000100000001 /* NoteExporter.swift */,
 				A9917914289869F500AD3C30 /* NoteService.swift */,
 			);
 			path = Services;
@@ -265,6 +272,8 @@
 				081232852A76097C009055E2 /* AppSettingsSheet.swift */,
 				A91092F828959F4F00F87E84 /* BiggerNotesApp.swift */,
 				081232892A761508009055E2 /* Bundle+Versions.swift */,
+				E0A000012F00000100000003 /* ExportArchive.swift */,
+				E0A000012F00000100000005 /* ExportNotesButton.swift */,
 				08CA3D712A872BCD00CE06C6 /* DeleteAllNotesButton.swift */,
 				0836AE972A873B3900032A60 /* DevToolsSection.swift */,
 				089352272A9C4D4900D22E99 /* FloatingButton.swift */,
@@ -510,6 +519,9 @@
 				0847AED52A66FEAB00A60344 /* UIFont.swift in Sources */,
 				A9B0D482298C1507005B58B3 /* TextView.swift in Sources */,
 				0875267C2A93E23C007795F8 /* FontPicker.swift in Sources */,
+				E0A000012F00000100000002 /* NoteExporter.swift in Sources */,
+				E0A000012F00000100000004 /* ExportArchive.swift in Sources */,
+				E0A000012F00000100000006 /* ExportNotesButton.swift in Sources */,
 				A9917915289869F500AD3C30 /* NoteService.swift in Sources */,
 				08CA3D722A872BCD00CE06C6 /* DeleteAllNotesButton.swift in Sources */,
 				A9EE0EB328A01AF500012FE2 /* TextSettings.swift in Sources */,

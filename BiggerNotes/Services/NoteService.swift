@@ -106,6 +106,28 @@ class NoteService: NSObject, ObservableObject {
         }
     }
 
+    // Snapshots of all non-trashed, non-empty notes, oldest first, for exporting
+    func exportableNotes() -> [ExportedNote] {
+        let fetchRequest = NSFetchRequest<Note>(entityName: "Note")
+        fetchRequest.predicate = NSPredicate(format: "trashed == NO AND content != ''")
+        fetchRequest.sortDescriptors = [NSSortDescriptor(key: "created", ascending: true)]
+        do {
+            return try managedObjectContext.fetch(fetchRequest).map { note in
+                let created = note.created ?? note.modified ?? Date()
+                return ExportedNote(
+                    id: note.id ?? UUID(),
+                    content: note.content ?? "",
+                    created: created,
+                    modified: note.modified ?? created,
+                    favorite: note.favorite
+                )
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+            return []
+        }
+    }
+
     // Toggle the favorite status of a note
     func toggleFavorite(_ note: Note) {
         note.favorite.toggle()
