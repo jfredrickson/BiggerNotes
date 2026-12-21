@@ -51,14 +51,7 @@ struct NoteEditingTests {
         oldNote.content = "Keep me"
         noteService.save()
 
-        let window = try show(
-            NoteList()
-                .environment(\.managedObjectContext, persistence.container.viewContext)
-                .environmentObject(noteService)
-                .environmentObject(AppSettings())
-                .environmentObject(TextSettings())
-                .environmentObject(router)
-        )
+        let window = try showNoteList(persistence, noteService, router)
         defer { window.isHidden = true }
 
         router.displayNote(oldNote)
@@ -73,7 +66,79 @@ struct NoteEditingTests {
         #expect(newNote.content == "typed")
     }
 
+    @Test func noteOpenedBeforeListAppearsIsKept() async throws {
+        let persistence = PersistenceController(inMemory: true)
+        let noteService = NoteService(withPersistenceController: persistence)
+        let router = Router()
+
+        // The CreateNewNote intent can run before the user interface exists
+        let note = noteService.new()
+        router.displayNote(note)
+        let window = try showNoteList(persistence, noteService, router)
+        defer { window.isHidden = true }
+        try await textView(in: window, showing: "").insertText("typed")
+
+        #expect(note.managedObjectContext != nil)
+        #expect(note.content == "typed")
+    }
+
+    @Test func typedTextIsSavedWhileNoteIsOpen() async throws {
+        let persistence = PersistenceController(inMemory: true)
+        let noteService = NoteService(withPersistenceController: persistence)
+        let router = Router()
+        let window = try showNoteList(persistence, noteService, router)
+        defer { window.isHidden = true }
+
+        router.displayNote(noteService.new())
+        try await textView(in: window, showing: "").insertText("typed")
+
+        #expect(try await waitUntil { try savedContents(persistence) == ["typed"] })
+        #expect(router.path.count == 1)
+    }
+
+    @Test func closingEmptyNoteDeletesIt() async throws {
+        let persistence = PersistenceController(inMemory: true)
+        let noteService = NoteService(withPersistenceController: persistence)
+        let router = Router()
+        let window = try showNoteList(persistence, noteService, router)
+        defer { window.isHidden = true }
+
+        router.displayNote(noteService.new())
+        _ = try await textView(in: window, showing: "")
+        #expect(try savedContents(persistence) == [""])
+        router.displayNoteList()
+
+        #expect(try await waitUntil { try savedContents(persistence).isEmpty })
+    }
+
     // MARK: - Helpers
+
+    private func showNoteList(_ persistence: PersistenceController, _ noteService: NoteService, _ router: Router) throws -> UIWindow {
+        try show(
+            NoteList()
+                .environment(\.managedObjectContext, persistence.container.viewContext)
+                .environmentObject(noteService)
+                .environmentObject(AppSettings())
+                .environmentObject(TextSettings())
+                .environmentObject(router)
+        )
+    }
+
+    // The contents that have actually been saved, ignoring unsaved changes
+    private func savedContents(_ persistence: PersistenceController) throws -> [String] {
+        let context = persistence.container.newBackgroundContext()
+        return try context.performAndWait {
+            try context.fetch(NSFetchRequest<Note>(entityName: "Note")).map { $0.content ?? "" }
+        }
+    }
+
+    private func waitUntil(_ condition: () throws -> Bool) async throws -> Bool {
+        for _ in 0..<100 {
+            if try condition() { return true }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        return false
+    }
 
     private func show(_ view: some View) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)

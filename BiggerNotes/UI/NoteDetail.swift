@@ -24,6 +24,15 @@ struct NoteDetail: View {
                 .backgroundColor(.clear)
                 .background(Color(textSettings.uiBackgroundColor).ignoresSafeArea(.all))
                 .onDisappear { noteService.save() }
+                .task(id: note.content) {
+                    // Save when typing pauses. Each change restarts this task, cancelling the previous one.
+                    do {
+                        try await Task.sleep(for: .seconds(1))
+                        noteService.save()
+                    } catch {
+                        // Cancelled by further typing or by closing the note, which saves on its own
+                    }
+                }
                 .focused($isEditing)
             if (isEditing) {
                 FloatingButton {

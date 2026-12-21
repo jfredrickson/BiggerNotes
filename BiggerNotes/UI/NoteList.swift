@@ -32,7 +32,8 @@ struct NoteList: View {
             NSSortDescriptor(keyPath: \Note.favorite, ascending: false),
             NSSortDescriptor(keyPath: \Note.modified, ascending: false)
         ],
-        predicate: NSPredicate(format: "trashed == NO"),
+        // Empty notes are hidden, since they are either still being written or about to be deleted
+        predicate: NSPredicate(format: "trashed == NO AND content != ''"),
         animation: .default
     )
     var notes: SectionedFetchResults<String, Note>
@@ -106,7 +107,7 @@ struct NoteList: View {
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .onAppear {
-                noteService.prune()
+                noteService.prune(excluding: router.path)
             }
             .onDisappear {
                 showUndoTrashSnackbar = false
@@ -116,7 +117,12 @@ struct NoteList: View {
                     showUndoTrashSnackbar = (trashedNote != nil)
                 }
             }
-            .onChange(of: router.path) { newPath in
+            .onChange(of: router.path) { [oldPath = router.path] newPath in
+                // Discard notes that were closed without any text
+                for note in oldPath where !newPath.contains(note) {
+                    noteService.discardIfEmpty(note)
+                }
+
                 // Save/clear note ID whenever navigation changes
                 if let currentNote = newPath.last {
                     recentlyActiveNoteId = currentNote.id?.uuidString

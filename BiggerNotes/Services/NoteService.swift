@@ -9,6 +9,9 @@ import SwiftUI
 import CoreData
 
 class NoteService: NSObject, ObservableObject {
+    // How long an abandoned empty note is kept before it is pruned
+    static let emptyNoteLifetime: TimeInterval = 24 * 60 * 60
+
     private let managedObjectContext: NSManagedObjectContext
     @Published var errorMessage: String?
     @Published var recentlyTrashedNote: Note?
@@ -27,6 +30,7 @@ class NoteService: NSObject, ObservableObject {
 
     // Save the entire Core Data context
     func save() {
+        guard managedObjectContext.hasChanges else { return }
         do {
             try managedObjectContext.save()
         } catch {
@@ -34,17 +38,26 @@ class NoteService: NSObject, ObservableObject {
         }
     }
 
-    // Delete empty notes
-    func prune() {
+    // Delete empty notes that were left behind, for example because the app was closed while one was open.
+    // Recent ones are kept, since they may be in use on another device or about to be displayed.
+    func prune(excluding openNotes: [Note]) {
+        let cutoff = Date().addingTimeInterval(-NoteService.emptyNoteLifetime)
         let fetchRequest = NSFetchRequest<Note>(entityName: "Note")
-        fetchRequest.predicate = NSPredicate(format: "content == ''")
-        var emptyNotes: [Note] = []
+        fetchRequest.predicate = NSPredicate(format: "content == '' AND modified < %@", cutoff as NSDate)
         do {
-            emptyNotes = try managedObjectContext.fetch(fetchRequest)
+            for note in try managedObjectContext.fetch(fetchRequest) where !openNotes.contains(note) {
+                delete(note)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
-        emptyNotes.forEach(delete)
+    }
+
+    // Delete a note if the user left it empty
+    func discardIfEmpty(_ note: Note) {
+        // The note has no context if it was already deleted
+        guard note.managedObjectContext != nil, !note.isDeleted, note.content?.isEmpty ?? true else { return }
+        delete(note)
     }
 
     // Create a new note with default values
@@ -94,7 +107,9 @@ class NoteService: NSObject, ObservableObject {
     // Delete a specific note
     func delete(_ note: Note) {
         managedObjectContext.delete(note)
-        recentlyTrashedNote = nil
+        if recentlyTrashedNote == note {
+            recentlyTrashedNote = nil
+        }
         save()
     }
     
