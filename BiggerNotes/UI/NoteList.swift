@@ -22,7 +22,8 @@ struct NoteList: View {
     @Environment(\.scenePhase) var scenePhase
     @EnvironmentObject var appSettings: AppSettings
     @EnvironmentObject var noteStore: NoteStore
-    @EnvironmentObject var router: Router
+    @EnvironmentObject var newNoteRequest: NewNoteRequest
+    @StateObject private var router: Router
     @SceneStorage("recentlyActiveNoteId") var recentlyActiveNoteId: String?
     @State var showUndoTrashSnackbar = false
     
@@ -38,6 +39,11 @@ struct NoteList: View {
     )
     var notes: SectionedFetchResults<String, Note>
     
+    // Each window has its own note list, and therefore its own router
+    init(router: @autoclosure @escaping () -> Router = Router()) {
+        _router = StateObject(wrappedValue: router())
+    }
+
     var body: some View {
         NavigationStack(path: $router.path) {
             ZStack(alignment: .bottomTrailing) {
@@ -106,6 +112,11 @@ struct NoteList: View {
                 .id(noteStore.recentlyTrashedNote)
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
+            .onAppear {
+                if scenePhase == .active {
+                    openRequestedNote()
+                }
+            }
             .onDisappear {
                 showUndoTrashSnackbar = false
             }
@@ -125,7 +136,9 @@ struct NoteList: View {
             }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {
-                    if appSettings.startWithNewNote && router.path.isEmpty {
+                    if openRequestedNote() {
+                        return
+                    } else if appSettings.startWithNewNote && router.path.isEmpty {
                         // Start a new note upon app open if that preference is set
                         router.displayNewNote()
                     } else if router.path.isEmpty {
@@ -137,7 +150,21 @@ struct NoteList: View {
                     }
                 }
             }
+            .onChange(of: newNoteRequest.isPending) { _ in
+                if scenePhase == .active {
+                    openRequestedNote()
+                }
+            }
         }
+        .environmentObject(router)
+    }
+
+    // Open a new note if one was requested from outside of the app
+    @discardableResult
+    private func openRequestedNote() -> Bool {
+        guard newNoteRequest.claim() else { return false }
+        router.displayNewNote()
+        return true
     }
 }
 
@@ -149,6 +176,6 @@ struct NoteList_Previews: PreviewProvider {
             .environment(\.managedObjectContext, viewContext)
             .environmentObject(AppSettings())
             .environmentObject(NoteStore(withPersistenceController: .preview))
-            .environmentObject(Router())
+            .environmentObject(NewNoteRequest())
     }
 }

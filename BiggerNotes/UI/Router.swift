@@ -22,9 +22,28 @@ enum Route: Hashable {
     }
 }
 
-class Router: ObservableObject {
-    static let shared = Router()
+// A request to open a new note that comes from outside of any window, such as from an intent. It stays pending until an
+// active window claims it, so it can be made before the user interface exists.
+@MainActor
+final class NewNoteRequest: ObservableObject {
+    static let shared = NewNoteRequest()
 
+    @Published private(set) var isPending = false
+
+    func submit() {
+        isPending = true
+    }
+
+    // Returns true for only one caller per request, so that only one window opens a new note
+    func claim() -> Bool {
+        guard isPending else { return false }
+        isPending = false
+        return true
+    }
+}
+
+// Keeps track of what is being displayed in a single window
+class Router: ObservableObject {
     @Published var path: [Route] = []
     @Published var showingAppSettings = false
     @Published var showingTextSettings = false

@@ -13,6 +13,7 @@ final class NoteEditorModel: ObservableObject {
     private let noteID: UUID
     private var note: Note? // Nil for a draft, which isn't stored until it has some text
     private var isDraftFavorite = false
+    private var wasTrashedHere = false
     private let noteStore: NoteStore
     private let autosaveDelay: Duration
     private var autosaveTask: Task<Void, Never>?
@@ -26,7 +27,7 @@ final class NoteEditorModel: ObservableObject {
         if case .note(let note) = route {
             use(note)
         }
-        // The same draft can be open in another window, which might be the one to store it
+        // Another window can have the same note open, and might store it again after it was deleted
         noteCreated = noteStore.noteCreated.sink { [weak self] note in
             guard let self, note.id == self.noteID else { return }
             self.use(note)
@@ -38,6 +39,10 @@ final class NoteEditorModel: ObservableObject {
         set {
             // A note has no context if it was deleted, for example by another device
             if let note, note.managedObjectContext != nil {
+                // If the note was trashed elsewhere, keep it, since it's still being written
+                if note.trashed && !wasTrashedHere {
+                    noteStore.restore(note)
+                }
                 note.content = newValue
                 scheduleAutosave()
             } else if !newValue.isEmpty {
@@ -59,6 +64,7 @@ final class NoteEditorModel: ObservableObject {
 
     func trash() {
         if let note {
+            wasTrashedHere = true
             noteStore.trash(note)
         }
     }

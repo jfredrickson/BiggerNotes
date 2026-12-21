@@ -21,7 +21,7 @@ class NoteStore: NSObject, ObservableObject {
     @Published var errorMessage: String?
     @Published var recentlyTrashedNote: Note?
 
-    // Announces each new note, so that every window showing the same draft switches to the stored note
+    // Announces each new note, so that every window editing the note with that ID switches to it
     let noteCreated = PassthroughSubject<Note, Never>()
     
     init(withPersistenceController persistenceController: PersistenceController) {

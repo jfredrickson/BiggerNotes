@@ -48,14 +48,15 @@ struct NoteEditingTests {
         let noteStore = NoteStore(withPersistenceController: persistence)
         let router = Router()
         let oldNote = noteStore.create(content: "Keep me")
-        let window = try showNoteList(persistence, noteStore, router)
+        let newNoteRequest = NewNoteRequest()
+        let window = try showNoteList(persistence, noteStore, router, newNoteRequest: newNoteRequest)
         defer { window.isHidden = true }
 
         router.displayNote(oldNote)
         _ = try await textView(in: window, showing: "Keep me")
 
         // Same step as the CreateNewNote intent
-        router.displayNewNote()
+        newNoteRequest.submit()
         try await textView(in: window, showing: "").insertText("typed")
 
         #expect(Set(try persistence.savedContents()) == ["Keep me", "typed"])
@@ -67,8 +68,9 @@ struct NoteEditingTests {
         let router = Router()
 
         // The CreateNewNote intent can run before the user interface exists
-        router.displayNewNote()
-        let window = try showNoteList(persistence, noteStore, router)
+        let newNoteRequest = NewNoteRequest()
+        newNoteRequest.submit()
+        let window = try showNoteList(persistence, noteStore, router, newNoteRequest: newNoteRequest)
         defer { window.isHidden = true }
         try await textView(in: window, showing: "").insertText("typed")
 
@@ -112,16 +114,57 @@ struct NoteEditingTests {
         #expect(try await waitUntil { try persistence.savedContents() == ["Keep me"] })
     }
 
+    // MARK: - Multiple windows
+
+    @Test func windowsNavigateIndependently() async throws {
+        let persistence = PersistenceController(inMemory: true)
+        let noteStore = NoteStore(withPersistenceController: persistence)
+        let routers = [Router(), Router()]
+        let windows = try routers.map { try showNoteList(persistence, noteStore, $0) }
+        defer { windows.forEach { $0.isHidden = true } }
+
+        routers[0].displayNote(noteStore.create(content: "First"))
+        routers[1].displayNote(noteStore.create(content: "Second"))
+
+        _ = try await textView(in: windows[0], showing: "First")
+        _ = try await textView(in: windows[1], showing: "Second")
+    }
+
+    @Test func onlyOneActiveWindowOpensRequestedNote() async throws {
+        let persistence = PersistenceController(inMemory: true)
+        let noteStore = NoteStore(withPersistenceController: persistence)
+        let newNoteRequest = NewNoteRequest()
+        let background = Router()
+        let active = [Router(), Router()]
+        var windows = [try showNoteList(persistence, noteStore, background, newNoteRequest: newNoteRequest, scenePhase: .background)]
+        windows += try active.map { try showNoteList(persistence, noteStore, $0, newNoteRequest: newNoteRequest) }
+        defer { windows.forEach { $0.isHidden = true } }
+
+        newNoteRequest.submit()
+
+        #expect(try await waitUntil { !newNoteRequest.isPending })
+        try await Task.sleep(for: .milliseconds(300)) // Give the other windows a chance to react
+        #expect(active.map(\.path.count).sorted() == [0, 1])
+        #expect(background.path.isEmpty)
+    }
+
     // MARK: - Helpers
 
-    private func showNoteList(_ persistence: PersistenceController, _ noteStore: NoteStore, _ router: Router) throws -> UIWindow {
+    private func showNoteList(
+        _ persistence: PersistenceController,
+        _ noteStore: NoteStore,
+        _ router: Router,
+        newNoteRequest: NewNoteRequest? = nil,
+        scenePhase: ScenePhase = .active
+    ) throws -> UIWindow {
         try show(
-            NoteList()
+            NoteList(router: router)
+                .environment(\.scenePhase, scenePhase)
                 .environment(\.managedObjectContext, persistence.container.viewContext)
                 .environmentObject(noteStore)
                 .environmentObject(AppSettings())
                 .environmentObject(TextSettings())
-                .environmentObject(router)
+                .environmentObject(newNoteRequest ?? NewNoteRequest())
         )
     }
 

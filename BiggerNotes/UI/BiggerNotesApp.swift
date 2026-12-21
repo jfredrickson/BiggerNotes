@@ -14,7 +14,7 @@ struct BiggerNotesApp: App {
     @StateObject var noteStore = NoteStore.shared
     @StateObject var appSettings = AppSettings()
     @StateObject var textSettings = TextSettings()
-    @StateObject var router = Router.shared
+    @StateObject var newNoteRequest = NewNoteRequest.shared
     
     init() {
         let args = ProcessInfo.processInfo.arguments
@@ -66,7 +66,7 @@ struct BiggerNotesApp: App {
                 .environmentObject(noteStore)
                 .environmentObject(appSettings)
                 .environmentObject(textSettings)
-                .environmentObject(router)
+                .environmentObject(newNoteRequest)
                 .environment(\.managedObjectContext, PersistenceController.shared.container.viewContext)
         }
         .onChange(of: scenePhase) { phase in

@@ -71,6 +71,29 @@ struct NoteEditorModelTests {
         #expect(changeCount > 0)
     }
 
+    @Test func typingInNoteTrashedByAnotherWindowRestoresIt() {
+        let editor = makeEditor(autosaveDelay: .seconds(60))
+        let otherWindow = makeEditor(autosaveDelay: .seconds(60))
+
+        otherWindow.trash()
+        editor.text = "Still writing"
+
+        #expect(!note.trashed)
+        #expect(noteStore.recentlyTrashedNote == nil)
+        #expect(otherWindow.text == "Still writing")
+    }
+
+    // The text view can still report changes while it closes, such as an autocorrection
+    @Test func lateChangeAfterTrashingKeepsNoteInTrash() {
+        let editor = makeEditor(autosaveDelay: .seconds(60))
+
+        editor.trash()
+        editor.text = "Autocorrected"
+
+        #expect(note.trashed)
+        #expect(noteStore.recentlyTrashedNote == note)
+    }
+
     @Test func togglesFavorite() {
         let editor = makeEditor(autosaveDelay: .seconds(60))
 
