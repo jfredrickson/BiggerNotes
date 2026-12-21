@@ -38,28 +38,51 @@ final class PersistenceController {
         return persistenceController
     }()
 
-    let container: NSPersistentCloudKitContainer
-    var errorMessage: String?
+    // Share one model between containers. Loading it more than once makes Core Data unable to tell
+    // which entity belongs to the Note class.
+    private static let model: NSManagedObjectModel = {
+        guard let url = Bundle.main.url(forResource: "BiggerNotes", withExtension: "momd"),
+              let model = NSManagedObjectModel(contentsOf: url) else {
+            fatalError("Could not load the BiggerNotes data model")
+        }
+        return model
+    }()
 
-    init(inMemory: Bool = false) {
-        container = NSPersistentCloudKitContainer(name: "BiggerNotes")
+    let container: NSPersistentCloudKitContainer
+    private(set) var errorMessage: String?
+
+    convenience init(inMemory: Bool = false) {
+        self.init(localStoreURL: inMemory ? URL(fileURLWithPath: "/dev/null") : nil)
+    }
+
+    // Optionally use a store other than the user's own notes, such as for previews and tests
+    init(localStoreURL: URL?) {
+        container = NSPersistentCloudKitContainer(name: "BiggerNotes", managedObjectModel: Self.model)
         container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
         container.viewContext.automaticallyMergesChangesFromParent = true
 
-        if inMemory {
-            container.persistentStoreDescriptions.first?.url = URL(fileURLWithPath: "/dev/null")
+        if let localStoreURL {
+            container.persistentStoreDescriptions.first?.url = localStoreURL
+            // Never sync preview or test data to iCloud
+            container.persistentStoreDescriptions.first?.cloudKitContainerOptions = nil
         }
 
-        // Load persistent stores immediately (works locally even without CloudKit)
+        // Load persistent stores immediately (works locally even without CloudKit). This finishes before continuing, so
+        // the error message is available as soon as this object is.
         container.loadPersistentStores { [weak self] (_, error) in
-            if let error = error as NSError? {
-                DispatchQueue.main.async {
-                    self?.errorMessage = error.localizedDescription
-                }
+            if let error {
+                self?.errorMessage = """
+                    Your notes couldn't be opened, and anything you write now won't be saved. \
+                    Try closing the app completely and opening it again.
+
+                    \(error.localizedDescription)
+                    """
             }
         }
 
         #if DEBUG
+        guard localStoreURL == nil else { return }
+
         // Initialize CloudKit schema in debug builds (will fail gracefully if CloudKit unavailable)
         CKContainer.default().accountStatus { [weak self] status, _ in
             if status == .available {
@@ -75,55 +98,5 @@ final class PersistenceController {
             }
         }
         #endif // DEBUG
-    }
-    
-    func resetData() {
-        let context = container.viewContext
-        
-        context.performAndWait {
-            let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: "Note")
-            let batchDeleteRequest = NSBatchDeleteRequest(fetchRequest: fetchRequest)
-            batchDeleteRequest.resultType = .resultTypeObjectIDs
-
-            do {
-                // Execute the batch delete
-                let result = try container.persistentStoreCoordinator.execute(batchDeleteRequest, with: context) as? NSBatchDeleteResult
-                // Ensure the context is up to date with the deletions
-                if let objectIDs = result?.result as? [NSManagedObjectID] {
-                    NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIDs], into: [context])
-                }
-            } catch {
-                if let error = error as NSError? {
-                    DispatchQueue.main.async {
-                        self.errorMessage = "There was a problem deleting all notes: \(error.localizedDescription)"
-                    }
-                }
-            }
-        }
-    }
-    
-    func loadScreenshotData() {
-        let viewContext = self.container.viewContext
-        let strings = [
-            "Hello! I'm deaf, we can type to each other here.",
-            "The quick brown fox jumped over the lazy dog.",
-            "I'd like a large iced tea, please."
-        ]
-        for i in 0..<strings.count {
-            let newNote = Note(context: viewContext)
-            newNote.id = UUID(uuidString: "00000000-0000-0000-0000-00000000000\(i)")
-            newNote.content = strings[i]
-            newNote.created = Date.now
-            newNote.modified = newNote.created
-            newNote.favorite = (i == 0)
-            newNote.trashed = false
-        }
-        do {
-            try viewContext.save()
-        } catch {
-            // Unhandled error is OK here since this is only for screenshots.
-            let nsError = error as NSError
-            fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
-        }
     }
 }

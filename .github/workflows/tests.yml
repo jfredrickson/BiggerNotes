@@ -24,6 +24,7 @@ jobs:
           xcodebuild test \
             -scheme BiggerNotes \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination-timeout 300 \
             -only-testing:BiggerNotesUnitTests
 
   ui-tests:
@@ -41,4 +42,5 @@ jobs:
           xcodebuild test \
             -scheme BiggerNotes \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination-timeout 300 \
             -only-testing:BiggerNotesUITests

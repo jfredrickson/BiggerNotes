@@ -10,20 +10,24 @@ import SwiftUI
 struct NoteDetail: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var router: Router
-    @EnvironmentObject var noteService: NoteService
     @EnvironmentObject var textSettings: TextSettings
-    @ObservedObject var note: Note
+    @StateObject private var editor: NoteEditorModel
     @FocusState var isEditing: Bool
     @State private var clearTrigger = UUID()
 
+    // Give this view a different identity for each route, since the editor is only created once per identity
+    init(route: Route, noteStore: NoteStore) {
+        _editor = StateObject(wrappedValue: NoteEditorModel(route: route, noteStore: noteStore))
+    }
+
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            TextView(text: $note.content, clearTrigger: $clearTrigger)
+            TextView(text: $editor.text, clearTrigger: $clearTrigger)
                 .font(textSettings.uiFont)
                 .textColor(textSettings.uiTextColor)
                 .backgroundColor(.clear)
                 .background(Color(textSettings.uiBackgroundColor).ignoresSafeArea(.all))
-                .onDisappear { noteService.save() }
+                .onDisappear { editor.close() }
                 .focused($isEditing)
             if (isEditing) {
                 FloatingButton {
@@ -44,10 +48,10 @@ struct NoteDetail: View {
                 }
                 // Favorite
                 Button {
-                    noteService.toggleFavorite(note)
+                    editor.toggleFavorite()
                 } label: {
-                    Label("Toggle Favorite",systemImage: note.favorite ? "star.fill" : "star")
-                        .foregroundColor(note.favorite ? .yellow : .accentColor)
+                    Label("Toggle Favorite",systemImage: editor.isFavorite ? "star.fill" : "star")
+                        .foregroundColor(editor.isFavorite ? .yellow : .accentColor)
                 }
                 Menu {
                     // Erase
@@ -58,7 +62,7 @@ struct NoteDetail: View {
                     }
                     // Delete
                     Button(role: .destructive) {
-                        noteService.trash(note)
+                        editor.trash()
                         dismiss()
                     } label: {
                         Label("Delete note", systemImage: "trash")
@@ -84,8 +88,7 @@ struct NoteDetail: View {
 struct NoteDetailView_Previews: PreviewProvider {
     static var previews: some View {
         return NavigationView {
-            NoteDetail(note: NoteService(withPersistenceController: .preview).new())
-                .environmentObject(NoteService(withPersistenceController: .preview))
+            NoteDetail(route: .draft(UUID()), noteStore: NoteStore(withPersistenceController: .preview))
                 .environmentObject(TextSettings())
                 .environmentObject(Router())
         }

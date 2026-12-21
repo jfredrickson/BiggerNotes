@@ -21,10 +21,14 @@ struct NoteRowID: Hashable {
 struct NoteList: View {
     @Environment(\.scenePhase) var scenePhase
     @EnvironmentObject var appSettings: AppSettings
-    @EnvironmentObject var noteService: NoteService
-    @EnvironmentObject var router: Router
+    @EnvironmentObject var noteStore: NoteStore
+    @EnvironmentObject var newNoteRequest: NewNoteRequest
+    @StateObject private var router: Router
     @SceneStorage("recentlyActiveNoteId") var recentlyActiveNoteId: String?
     @State var showUndoTrashSnackbar = false
+    // Whether the next activation is a start (a launch or a return from the background), rather than the end of a brief
+    // interruption such as Control Center
+    @State private var isStarting = true
     
     @SectionedFetchRequest<String, Note>(
         sectionIdentifier: \.categoryName,
@@ -32,11 +36,17 @@ struct NoteList: View {
             NSSortDescriptor(keyPath: \Note.favorite, ascending: false),
             NSSortDescriptor(keyPath: \Note.modified, ascending: false)
         ],
-        predicate: NSPredicate(format: "trashed == NO"),
+        // Empty notes are hidden, since they are about to be deleted
+        predicate: NSPredicate(format: "trashed == NO AND content != ''"),
         animation: .default
     )
     var notes: SectionedFetchResults<String, Note>
     
+    // Each window has its own note list, and therefore its own router
+    init(router: @autoclosure @escaping () -> Router = Router()) {
+        _router = StateObject(wrappedValue: router())
+    }
+
     var body: some View {
         NavigationStack(path: $router.path) {
             ZStack(alignment: .bottomTrailing) {
@@ -55,8 +65,10 @@ struct NoteList: View {
                 }
                 .listStyle(SidebarListStyle())
                 .navigationBarTitle("Notes")
-                .navigationDestination(for: Note.self) { note in
-                    NoteDetail(note: note)
+                .navigationDestination(for: Route.self) { route in
+                    NoteDetail(route: route, noteStore: noteStore)
+                        // Use a new editor for each note, even if one note directly replaces another
+                        .id(route)
                 }
                 .toolbar {
                     ToolbarItemGroup(placement: .navigationBarLeading) {
@@ -67,18 +79,18 @@ struct NoteList: View {
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         if (appSettings.newNoteButtonPosition.includesTop) {
                             Button {
-                                router.displayNote(noteService.new())
+                                router.displayNewNote()
                             } label: {
                                 Label("New Note", systemImage: "square.and.pencil")
                             }
                         }
                     }
                 }
-                .errorAlert(errorMessage: $noteService.errorMessage)
+                .errorAlert(errorMessage: $noteStore.errorMessage)
 
                 if (appSettings.newNoteButtonPosition.includesBottom) {
                     FloatingButton {
-                        router.displayNote(noteService.new())
+                        router.displayNewNote()
                     } label: {
                         Image(systemName: "square.and.pencil")
                             .accessibility(value: Text("New Note"))
@@ -91,33 +103,35 @@ struct NoteList: View {
                     Text("Deleted note.")
                 } action: {
                     withAnimation {
-                        noteService.restoreRecentlyTrashedNote()
+                        noteStore.restoreRecentlyTrashedNote()
+                        showUndoTrashSnackbar = false
                     }
-                    showUndoTrashSnackbar.toggle()
                 } actionLabel: {
                     HStack {
                         Image(systemName: "arrow.uturn.backward.circle")
                         Text("Undo")
                     }
                 }
-                .id(noteService.recentlyTrashedNote)
+                .id(noteStore.recentlyTrashedNote)
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .onAppear {
-                noteService.prune()
+                if scenePhase == .active {
+                    openRequestedNote()
+                }
             }
             .onDisappear {
                 showUndoTrashSnackbar = false
             }
-            .onChange(of: noteService.recentlyTrashedNote) { trashedNote in
+            .onChange(of: noteStore.recentlyTrashedNote) { trashedNote in
                 withAnimation {
                     showUndoTrashSnackbar = (trashedNote != nil)
                 }
             }
             .onChange(of: router.path) { newPath in
                 // Save/clear note ID whenever navigation changes
-                if let currentNote = newPath.last {
-                    recentlyActiveNoteId = currentNote.id?.uuidString
+                if let currentRoute = newPath.last {
+                    recentlyActiveNoteId = currentRoute.noteID?.uuidString
                 } else {
                     // User returned to NoteList - clear the saved note
                     recentlyActiveNoteId = nil
@@ -125,24 +139,43 @@ struct NoteList: View {
             }
             .onChange(of: scenePhase) { phase in
                 if phase == .active {
-                    if appSettings.startWithNewNote && router.path.isEmpty {
-                        // Start a new note upon app open if that preference is set
-                        router.displayNote(noteService.new())
-                    } else if router.path.isEmpty {
-                        // Only restore navigation when path is empty (fresh launch/state restoration)
-                        if let recentlyActiveNoteId, let id = UUID(uuidString: recentlyActiveNoteId) {
-                            let context = PersistenceController.shared.container.viewContext
-                            let fetchRequest = NSFetchRequest<Note>(entityName: "Note")
-                            fetchRequest.predicate = NSPredicate(format: "id == %@", id as CVarArg)
-                            fetchRequest.fetchLimit = 1
-                            if let note = try? context.fetch(fetchRequest).first {
-                                router.displayNote(note)
-                            }
-                        }
-                    }
+                    becomeActive()
+                } else if phase == .background {
+                    isStarting = true
+                }
+            }
+            .onChange(of: newNoteRequest.isPending) { _ in
+                if scenePhase == .active {
+                    openRequestedNote()
                 }
             }
         }
+        .environmentObject(router)
+    }
+
+    private func becomeActive() {
+        let wasStarting = isStarting
+        isStarting = false
+
+        // Only choose what to display when starting, and only if nothing is displayed already
+        if openRequestedNote() || !wasStarting || !router.path.isEmpty {
+            return
+        }
+        if appSettings.startWithNewNote {
+            router.displayNewNote()
+        } else if let recentlyActiveNoteId, let id = UUID(uuidString: recentlyActiveNoteId),
+                  let note = noteStore.note(withID: id) {
+            // Restore the note that was open when the app was last closed
+            router.displayNote(note)
+        }
+    }
+
+    // Open a new note if one was requested from outside of the app
+    @discardableResult
+    private func openRequestedNote() -> Bool {
+        guard newNoteRequest.claim() else { return false }
+        router.displayNewNote()
+        return true
     }
 }
 
@@ -153,7 +186,7 @@ struct NoteList_Previews: PreviewProvider {
         NoteList()
             .environment(\.managedObjectContext, viewContext)
             .environmentObject(AppSettings())
-            .environmentObject(NoteService(withPersistenceController: .preview))
-            .environmentObject(Router())
+            .environmentObject(NoteStore(withPersistenceController: .preview))
+            .environmentObject(NewNoteRequest())
     }
 }

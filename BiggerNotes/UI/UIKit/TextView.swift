@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct TextView: UIViewRepresentable {
-    @Binding var text: String?
+    @Binding var text: String
     @Binding var clearTrigger: UUID
 
     var font: UIFont = UIFont.systemFont(ofSize: UIFont.systemFontSize)
@@ -26,7 +26,7 @@ struct TextView: UIViewRepresentable {
         textView.text = text
         textView.textContainerInset = UIEdgeInsets(top: 0, left: 0, bottom: 100, right: 0)
 
-        if text != nil && text!.isEmpty {
+        if text.isEmpty {
             textView.becomeFirstResponder()
         }
 
@@ -34,6 +34,10 @@ struct TextView: UIViewRepresentable {
     }
 
     func updateUIView(_ textView: UITextView, context: Context) {
+        // The coordinator outlives this struct, so keep it pointed at the current text binding.
+        // Otherwise, edits could be written to a previously displayed note.
+        context.coordinator.parent = self
+
         // Avoid duplicate updates due to SwiftUI triggering updateUIView and UIKit triggering textViewDidChange
         if textView.font != font {
             textView.font = font

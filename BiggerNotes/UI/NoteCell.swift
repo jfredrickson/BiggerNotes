@@ -33,7 +33,7 @@ struct NoteCell: View {
 
 struct NoteCell_Previews: PreviewProvider {
     static var previews: some View {
-        NoteCell(note: NoteService(withPersistenceController: .preview).new())
+        NoteCell(note: NoteStore(withPersistenceController: .preview).create(content: "Preview"))
             .environmentObject(AppSettings())
     }
 }
