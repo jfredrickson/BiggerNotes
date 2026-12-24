@@ -78,17 +78,20 @@ struct NoteList: View {
                     }
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         if (appSettings.newNoteButtonPosition.includesTop) {
-                            Button {
-                                router.displayNewNote()
-                            } label: {
-                                Label("New Note", systemImage: "square.and.pencil")
-                            }
+                            newNoteButton
+                        }
+                    }
+                    if #available(iOS 26.0, *), appSettings.newNoteButtonPosition.includesBottom {
+                        // The system chooses where this goes, like the lower part of the side toolbar on iPhone Duo
+                        ToolbarSpacer(.flexible, placement: .bottomBar)
+                        ToolbarItem(placement: .bottomBar) {
+                            newNoteButton
                         }
                     }
                 }
                 .errorAlert(errorMessage: $noteStore.errorMessage)
 
-                if (appSettings.newNoteButtonPosition.includesBottom) {
+                if #unavailable(iOS 26.0), appSettings.newNoteButtonPosition.includesBottom {
                     FloatingButton {
                         router.displayNewNote()
                     } label: {
@@ -151,6 +154,14 @@ struct NoteList: View {
             }
         }
         .environmentObject(router)
+    }
+
+    private var newNoteButton: some View {
+        Button {
+            router.displayNewNote()
+        } label: {
+            Label("New Note", systemImage: "square.and.pencil")
+        }
     }
 
     private func becomeActive() {
