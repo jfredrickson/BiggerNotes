@@ -16,7 +16,7 @@ struct TextView: UIViewRepresentable {
     var backgroundColor: UIColor = .systemBackground
 
     func makeUIView(context: Context) -> UITextView {
-        let textView = UITextView()
+        let textView = EdgeToEdgeTextView()
 
         textView.delegate = context.coordinator
         textView.layoutManager.allowsNonContiguousLayout = false // Prevents scroll glitching
@@ -25,6 +25,8 @@ struct TextView: UIViewRepresentable {
         textView.backgroundColor = backgroundColor
         textView.text = text
         textView.textContainerInset = UIEdgeInsets(top: 0, left: 0, bottom: 100, right: 0)
+        textView.keyboardDismissMode = .interactive // Swipe down to move the keyboard out of the way
+        textView.alwaysBounceVertical = true // Allows swiping even when the text is too short to scroll
 
         if text.isEmpty {
             textView.becomeFirstResponder()
@@ -76,6 +78,25 @@ struct TextView: UIViewRepresentable {
         func textViewDidChange(_ textView: UITextView) {
             parent.text = textView.text
         }
+    }
+}
+
+/// Keeps text inside the left and right safe areas while the view itself, including its scroll bar, reaches the screen edges.
+/// Scroll views only adjust for the top and bottom safe areas by default.
+private class EdgeToEdgeTextView: UITextView {
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        var insets = textContainerInset
+        insets.left = safeAreaInsets.left
+        insets.right = safeAreaInsets.right
+        if textContainerInset != insets {
+            textContainerInset = insets
+        }
+        super.layoutSubviews()
     }
 }
 

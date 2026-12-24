@@ -21,61 +21,83 @@ struct NoteDetail: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            TextView(text: $editor.text, clearTrigger: $clearTrigger)
-                .font(textSettings.uiFont)
-                .textColor(textSettings.uiTextColor)
-                .backgroundColor(.clear)
-                .background(Color(textSettings.uiBackgroundColor).ignoresSafeArea(.all))
-                .onDisappear { editor.close() }
-                .focused($isEditing)
-            if (isEditing) {
-                FloatingButton {
-                    isEditing.toggle()
-                } label: {
-                    Image(systemName: "keyboard.chevron.compact.down")
-                        .accessibility(value: Text("Hide keyboard"))
-                }
-                .padding(.bottom, 8)
-                .padding(.trailing)
-            }
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                // Text Settings
-                SettingsButton(showingSheet: $router.showingTextSettings, title: "Text Settings", systemImage: "textformat.size") {
-                    TextSettingsSheet()
-                }
-                // Favorite
-                Button {
-                    editor.toggleFavorite()
-                } label: {
-                    Label("Toggle Favorite",systemImage: editor.isFavorite ? "star.fill" : "star")
-                        .foregroundColor(editor.isFavorite ? .yellow : .accentColor)
-                }
-                Menu {
-                    // Erase
+        TextView(text: $editor.text, clearTrigger: $clearTrigger)
+            .font(textSettings.uiFont)
+            .textColor(textSettings.uiTextColor)
+            .backgroundColor(.clear)
+            .background(Color(textSettings.uiBackgroundColor).ignoresSafeArea(.all))
+            .onDisappear { editor.close() }
+            .focused($isEditing)
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    // Text Settings
+                    SettingsButton(showingSheet: $router.showingTextSettings, title: "Text Settings", systemImage: "textformat.size") {
+                        TextSettingsSheet()
+                    }
+                    // Favorite
                     Button {
-                        clearTrigger = UUID()
+                        editor.toggleFavorite()
                     } label: {
-                        Label("Erase all text", systemImage: "eraser")
+                        Label("Toggle Favorite",systemImage: editor.isFavorite ? "star.fill" : "star")
+                            .foregroundColor(editor.isFavorite ? .yellow : .accentColor)
                     }
-                    // Delete
-                    Button(role: .destructive) {
-                        editor.trash()
-                        dismiss()
-                    } label: {
-                        Label("Delete note", systemImage: "trash")
+                    if #unavailable(iOS 27.0) {
+                        Menu {
+                            noteActions
+                        } label: {
+                            Label("More", systemImage: "ellipsis")
+                        }
                     }
-                } label: {
-                    Label("More", systemImage: "ellipsis")
+                }
+                if #available(iOS 27.0, *) {
+                    // Shares one menu with any buttons that don't fit, like on iPhone Duo
+                    ToolbarOverflowMenu {
+                        noteActions
+                    }
+                }
+                // Hide Keyboard
+                if isEditing {
+                    if #available(iOS 27.0, *) {
+                        // Pinned so that it stays visible when space is limited
+                        ToolbarItem(placement: .topBarPinnedTrailing) {
+                            hideKeyboardButton
+                        }
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            hideKeyboardButton
+                        }
+                    }
                 }
             }
+            .ignoresSafeArea(.container, edges: findIgnoredEdges)
+    }
+
+    @ViewBuilder private var noteActions: some View {
+        // Erase
+        Button {
+            clearTrigger = UUID()
+        } label: {
+            Label("Erase all text", systemImage: "eraser")
         }
-        .ignoresSafeArea(.container, edges: findIgnoredEdges)
+        // Delete
+        Button(role: .destructive) {
+            editor.trash()
+            dismiss()
+        } label: {
+            Label("Delete note", systemImage: "trash")
+        }
+    }
+
+    private var hideKeyboardButton: some View {
+        Button {
+            isEditing = false
+        } label: {
+            Label("Hide Keyboard", systemImage: "keyboard.chevron.compact.down")
+        }
     }
 
     var findIgnoredEdges: Edge.Set {
+        // TextView keeps its text clear of the sides, which may have a toolbar (iPhone Duo) or a camera cutout (landscape)
         // Liquid Glass provides sufficient contrast regardless of custom color
         if #available(iOS 26.0, *) {
             .all
