@@ -17,7 +17,7 @@
 # Usage: scripts/screenshots.sh [output directory]     (default: ./screenshots)
 #
 # Each run uses new, temporary simulators, so your own are left alone.
-# Requires Xcode 27.1 or later, with a simulator runtime that supports iPhone Duo.
+# Requires Xcode 27.3 or later, with a simulator runtime that supports iPhone Duo.
 
 set -euo pipefail
 
