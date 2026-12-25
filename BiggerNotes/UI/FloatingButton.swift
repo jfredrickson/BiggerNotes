@@ -7,6 +7,7 @@
 
 import SwiftUI
 
+// Used before iOS 26, where buttons in the bottom toolbar don't have a floating appearance
 struct FloatingButton<LabelContent: View>: View {
     private let action: () -> Void
     private let labelContent: (() -> LabelContent)?
@@ -20,32 +21,18 @@ struct FloatingButton<LabelContent: View>: View {
     }
     
     var body: some View {
-        if #available(iOS 26.0, *) {
-            Button {
-                action()
-            } label: {
-                if let labelContent {
-                    labelContent()
-                        .frame(width: 50, height: 50)
-                        .foregroundStyle(Color.primary)
-                        .labelStyle(.iconOnly)
-                }
+        Button {
+            action()
+        } label: {
+            if let labelContent {
+                labelContent()
             }
-            .glassEffect(.regular.interactive(), in: .circle)
-        } else {
-            Button {
-                action()
-            } label: {
-                if let labelContent {
-                    labelContent()
-                }
-            }
-            .padding()
-            .background(Color.accentColor)
-            .foregroundColor(.white)
-            .clipShape(Circle())
-            .shadow(radius: 5)
         }
+        .padding()
+        .background(Color.accentColor)
+        .foregroundColor(.white)
+        .clipShape(Circle())
+        .shadow(radius: 5)
     }
 }
 
