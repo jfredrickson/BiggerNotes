@@ -43,4 +43,5 @@ jobs:
             -scheme BiggerNotes \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
             -destination-timeout 300 \
+            -parallel-testing-enabled NO \
             -only-testing:BiggerNotesUITests
