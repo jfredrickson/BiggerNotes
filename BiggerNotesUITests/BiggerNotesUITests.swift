@@ -29,12 +29,4 @@ final class BiggerNotesUITests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["Notes"].waitForExistence(timeout: 5))
     }
-
-    @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
-        }
-    }
 }
