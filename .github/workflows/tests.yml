@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app/Contents/Developer
 
       - name: Run unit tests
         run: |
@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app/Contents/Developer
 
       - name: Run UI tests
         run: |
