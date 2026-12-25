@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app/Contents/Developer
 
       - name: Run unit tests
         run: |
@@ -35,13 +35,21 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app/Contents/Developer
+
+      # GitHub's runners are slow enough that Xcode can give up on a UI test while the simulator is
+      # still starting, and report that the test runner crashed. Finish starting the simulator first.
+      - name: Start simulator
+        run: |
+          id=$(xcrun simctl create "UI Tests" "iPhone 17")
+          xcrun simctl bootstatus "$id" -b
+          echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
 
       - name: Run UI tests
         run: |
           xcodebuild test \
             -scheme BiggerNotes \
-            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -destination-timeout 300 \
             -parallel-testing-enabled NO \
             -only-testing:BiggerNotesUITests
